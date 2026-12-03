@@ -1,36 +1,20 @@
 # src/pipeline/validate.py
 """
-Validation of per-pair flood extents against Copernicus EMS delineations.
+Scoring of flood maps against Copernicus EMS delineations.
 
 Each reference product is scored only where it is meaningful: inside its own
 area of interest (areaOfInterestA), outside its "Not Analysed" image-footprint
 polygons (cloud / no data), and inside the Sentinel-1 footprint. EMS "Flood
 trace" features (ground the water has left) are not counted as flood.
-
-Two thresholds are reported:
-  - Otsu (operational): computed over the processing bbox with no reference
-    data, as written by change.py;
-  - calibrated (best case): the threshold maximising pooled IoU against the
-    pair's references. It is tuned on the data it is scored against, so it is
-    an upper bound, not an independent accuracy estimate.
 """
-import json
-import os
-
-import numpy as np
 import geopandas as gpd
-import rasterio
+import numpy as np
 from rasterio.features import rasterize
 
-from src.pipeline.change import (  # noqa: F401  (otsu_threshold re-exported for callers)
-    classify, min_mapping_pixels, otsu_threshold, pair_dir, vectorise_mask,
-)
-from src.pipeline.grid import write_grid_raster
-from src.utils.config import ems_layer_path, load_config
+from src.utils.config import ems_layer_path
 
 # EMS "notation" values that are not standing flood water
 NON_WATER_NOTATIONS = {"Flood trace"}
-SWEEP = np.round(np.linspace(0.5, 15.0, 30), 3)
 
 
 def load_reference(path, target_crs):
@@ -123,11 +107,6 @@ def pool_metrics(metric_dicts, pixel_area_ha=0.04):
     return metrics_from_counts(sums["tp"], sums["fp"], sums["fn"], sums["tn"], pixel_area_ha)
 
 
-def read_grid(path):
-    with rasterio.open(path) as src:
-        return src.read(1), src.profile.copy()
-
-
 def load_pair_references(config, pair, profile, valid):
     """Rasterise each configured reference with its evaluation mask on the analysis grid."""
     ems_dir = config["ems"]["dir"]
@@ -195,75 +174,3 @@ def signal_separation(change_vv, refs, excluded):
             "std_dvv_inside_db": round(float(np.nanstd(a)), 2) if a.size else None,
             "mean_dvv_outside_db": round(float(np.nanmean(b)), 2) if b.size else None,
             "std_dvv_outside_db": round(float(np.nanstd(b)), 2) if b.size else None}
-
-
-def run_pair_validation(config, pair):
-    """
-    Score a pair's Otsu flood mask against its references, sweep thresholds
-    for the best-case calibrated result, and write data/validation/<pair>.json
-    plus flood_calibrated.tif in the pair's analysis directory.
-    """
-    out_dir = pair_dir(config, pair)
-    pixel_ha = config["processing"]["spacing"] ** 2 / 10000
-    min_px = min_mapping_pixels(config)
-    with open(os.path.join(out_dir, "change_summary.json"), encoding="utf-8") as f:
-        change_summary = json.load(f)
-    metric, profile = read_grid(os.path.join(out_dir, "metric.tif"))
-    excluded = read_grid(os.path.join(out_dir, "excluded.tif"))[0].astype(bool)
-    otsu_mask = read_grid(os.path.join(out_dir, "flood_otsu.tif"))[0]
-    change_vv = read_grid(os.path.join(out_dir, "change_VV.tif"))[0]
-
-    refs = load_pair_references(config, pair, profile, np.isfinite(metric))
-    if not refs:
-        raise RuntimeError(f"No references could be loaded for pair {pair['name']}")
-    independent = all(r["meta"]["independent"] for r in refs)
-
-    otsu_per_ref, otsu_pooled = score(otsu_mask, refs, pixel_ha)
-
-    sweep = []
-    for t in SWEEP:
-        _, pooled = score(classify(metric, t, excluded, min_px), refs, pixel_ha)
-        sweep.append({"threshold_db": float(t), **{k: pooled[k] for k in
-                      ("iou", "precision", "recall", "detected_area_ha")}})
-    t_cal = max(sweep, key=lambda s: s["iou"])["threshold_db"]
-    cal_mask = classify(metric, t_cal, excluded, min_px)
-    cal_per_ref, cal_pooled = score(cal_mask, refs, pixel_ha)
-    write_grid_raster(cal_mask, profile, os.path.join(out_dir, "flood_calibrated.tif"),
-                      dtype="uint8", nodata=None)
-    vectorise_mask(cal_mask, profile).to_file(os.path.join(out_dir, "flood_calibrated.gpkg"), driver="GPKG")
-
-    summary = {
-        "pair": pair["name"], "label": pair.get("label"),
-        "pre": pair["pre"], "post": pair["post"], "post_time": pair.get("post_time"),
-        "track": pair["track"],
-        "references_independent": independent,
-        "note": None if independent else
-        "Reference derived from the same Sentinel-1 acquisition: consistency check, not independent validation.",
-        "references": {r["spec"]["name"]: r["meta"] for r in refs},
-        "otsu": {"threshold_db": change_summary["otsu_threshold_db"], "pooled": otsu_pooled,
-                 "per_reference": otsu_per_ref,
-                 "false_positives_on_flood_trace": flood_trace_share(otsu_mask, refs, pixel_ha)},
-        "calibrated_best_case": {"threshold_db": t_cal, "pooled": cal_pooled,
-                                 "per_reference": cal_per_ref},
-        "threshold_sweep": sweep,
-        "signal_separation": signal_separation(change_vv, refs, excluded),
-        "flooded_ha_full_bbox": {"otsu": change_summary["flooded_ha"],
-                                 "calibrated": round(float(cal_mask.sum()) * pixel_ha, 1)},
-    }
-    os.makedirs("data/validation", exist_ok=True)
-    path = os.path.join("data", "validation", f"validation_{pair['name']}.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
-    tag = "" if independent else "  [same-image consistency check]"
-    print(f"[{pair['name']}] Otsu {summary['otsu']['threshold_db']} dB: IoU {otsu_pooled['iou']} "
-          f"P {otsu_pooled['precision']} R {otsu_pooled['recall']} | calibrated {t_cal} dB: "
-          f"IoU {cal_pooled['iou']}{tag}")
-    return summary
-
-
-if __name__ == "__main__":
-    import sys
-    from src.utils.config import get_pair
-    cfg = load_config()
-    for n in sys.argv[1:] or [p["name"] for p in cfg["pairs"]]:
-        run_pair_validation(cfg, get_pair(cfg, n))

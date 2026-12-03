@@ -1,91 +1,35 @@
+import os
+
 import numpy as np
-from src.pipeline.change import (
-    compute_log_ratio,
-    apply_flood_mask,
-    remove_small_patches,
-)
+import pytest
+
+from src.pipeline.change import decrease_metric, find_rtc_file, remove_small_patches
 
 
-def test_compute_log_ratio_is_post_minus_pre():
-    pre = np.array([[-10.0, -8.0], [-12.0, -6.0]], dtype=np.float32)
-    post = np.array([[-15.0, -8.0], [-10.0, -9.0]], dtype=np.float32)
-    result = compute_log_ratio(pre, post)
-    expected = np.array([[-5.0, 0.0], [2.0, -3.0]], dtype=np.float32)
-    np.testing.assert_array_almost_equal(result, expected)
+def test_decrease_metric_ignores_increases():
+    dvv = np.array([-3.0, 2.0, -4.0, np.nan])
+    dvh = np.array([-4.0, 5.0, 0.0, -1.0])
+    out = decrease_metric(dvv, dvh)
+    assert out[0] == pytest.approx(5.0)          # sqrt(9 + 16)
+    assert out[1] == 0.0                          # both increased
+    assert out[2] == pytest.approx(4.0)
+    assert np.isnan(out[3])
 
 
-def test_compute_log_ratio_zero_change():
-    arr = np.array([[-10.0, -5.0]], dtype=np.float32)
-    result = compute_log_ratio(arr, arr)
-    np.testing.assert_array_equal(result, np.zeros_like(arr))
+def test_remove_small_patches():
+    m = np.zeros((20, 20), np.uint8)
+    m[0:5, 0:5] = 1                               # 25 px kept
+    m[10, 10] = 1                                 # isolated pixel removed
+    out = remove_small_patches(m, 12)
+    assert out[0:5, 0:5].all() and out[10, 10] == 0
 
 
-def test_apply_flood_mask_combined_magnitude_above_threshold():
-    change_vv = np.array([[-10.0, -1.0]], dtype=np.float32)
-    change_vh = np.array([[-8.0, -0.5]], dtype=np.float32)
-    result = apply_flood_mask(change_vv, change_vh, threshold_db=5.0, mode="combined_magnitude")
-    # pixel 0: sqrt(100 + 64) ≈ 12.8 → flooded
-    # pixel 1: sqrt(1 + 0.25) ≈ 1.1  → not flooded
-    assert result[0, 0] == 1
-    assert result[0, 1] == 0
-
-
-def test_apply_flood_mask_combined_magnitude_below_threshold():
-    change_vv = np.array([[0.5, 0.3]], dtype=np.float32)
-    change_vh = np.array([[0.4, 0.2]], dtype=np.float32)
-    result = apply_flood_mask(change_vv, change_vh, threshold_db=5.0, mode="combined_magnitude")
-    np.testing.assert_array_equal(result, np.zeros((1, 2), dtype=np.uint8))
-
-
-def test_apply_flood_mask_directional_decrease_ignores_increases():
-    # Positive change (crop growth / double-bounce) must not be flagged
-    change_vv = np.array([[5.0, -10.0]], dtype=np.float32)
-    change_vh = np.array([[4.0, -8.0]], dtype=np.float32)
-    result = apply_flood_mask(change_vv, change_vh, threshold_db=5.0, mode="directional_decrease")
-    assert result[0, 0] == 0  # increase suppressed
-    assert result[0, 1] == 1  # decrease flagged
-
-
-def test_apply_flood_mask_permanent_water_suppressed():
-    change_vv = np.array([[-10.0, -10.0]], dtype=np.float32)
-    change_vh = np.array([[-8.0, -8.0]], dtype=np.float32)
-    perm_water = np.array([[1, 0]], dtype=np.uint8)
-    result = apply_flood_mask(
-        change_vv, change_vh, threshold_db=5.0,
-        permanent_water_mask=perm_water, mode="combined_magnitude"
-    )
-    assert result[0, 0] == 0  # masked by permanent water
-    assert result[0, 1] == 1
-
-
-def test_apply_flood_mask_steep_terrain_suppressed():
-    change_vv = np.array([[-10.0, -10.0]], dtype=np.float32)
-    change_vh = np.array([[-8.0, -8.0]], dtype=np.float32)
-    steep = np.array([[True, False]])
-    result = apply_flood_mask(
-        change_vv, change_vh, threshold_db=5.0,
-        steep_mask=steep, mode="combined_magnitude"
-    )
-    assert result[0, 0] == 0  # masked by terrain
-    assert result[0, 1] == 1
-
-
-def test_apply_flood_mask_nan_safe():
-    change_vv = np.array([[float("nan"), -10.0]], dtype=np.float32)
-    change_vh = np.array([[float("nan"), -8.0]], dtype=np.float32)
-    result = apply_flood_mask(change_vv, change_vh, threshold_db=5.0, mode="combined_magnitude")
-    assert result[0, 0] == 0  # NaN → not flooded, no exception
-
-
-def test_remove_small_patches_removes_isolated_pixel():
-    mask = np.zeros((20, 20), dtype=np.uint8)
-    mask[10, 10] = 1
-    result = remove_small_patches(mask, min_pixels=5)
-    assert result[10, 10] == 0
-
-
-def test_remove_small_patches_keeps_large_patch():
-    mask = np.zeros((20, 20), dtype=np.uint8)
-    mask[5:15, 5:15] = 1  # 10×10 = 100-pixel patch
-    result = remove_small_patches(mask, min_pixels=5)
-    assert result[10, 10] == 1
+def test_find_rtc_file(tmp_path):
+    for name in ["S1A__IW___D_20230510T051945_VV_gamma0-rtc_db.tif",
+                 "S1A__IW___D_20230510T051945_VH_gamma0-rtc_db.tif",
+                 "S1A__IW___D_20230510T051945_VV_localIncidenceAngle.tif"]:
+        open(os.path.join(tmp_path, name), "w").close()
+    assert find_rtc_file(str(tmp_path), "2023-05-10", "VV").endswith("_VV_gamma0-rtc_db.tif")
+    assert find_rtc_file(str(tmp_path), "20230510", "VH").endswith("_VH_gamma0-rtc_db.tif")
+    with pytest.raises(FileNotFoundError):
+        find_rtc_file(str(tmp_path), "2023-05-11", "VV")

@@ -1,19 +1,14 @@
 # src/pipeline/depth.py
 """
-DEM-based flood depth from a flood extent (FwDET-style).
+FwDET-style depth from a flood extent, kept as the comparison method for
+FLEXTH (src/pipeline/flexth.py), plus FABDEM loading and depth statistics.
 
-The water surface at the edge of a flood is assumed to meet the ground, so
-the DEM elevation along the flood boundary samples the water-surface
-elevation (WSE). Each flooded cell takes the WSE of its nearest boundary cell
-(Euclidean allocation), the WSE field is smoothed with a moving mean to
-suppress single-cell DEM noise, and depth = WSE - DEM, with negative values
-set to zero.
-
-Boundary cells that are not true shorelines are excluded:
-  - cells next to no-data (swath edge): the flood continues beyond the image;
-  - cells next to permanent water: those pixels were masked, not dry.
-Permanent water is therefore treated as part of the water body when the
-boundary is traced.
+FwDET assumes the water surface meets the ground at the flood edge, so DEM
+elevation along the boundary samples the water-surface elevation (WSE). Each
+flooded cell takes the WSE of its nearest boundary cell, the WSE field is
+smoothed with a moving mean, and depth = WSE - DEM (negatives set to 0).
+Boundary cells next to no-data or permanent water are not used, since the
+flood may continue there.
 """
 import numpy as np
 from scipy import ndimage
@@ -85,14 +80,13 @@ def estimate_depth(dem, flood, permanent_water=None, invalid=None, smooth_px=5):
     return depth, np.where(flood, wse, np.nan).astype(np.float32), boundary
 
 
-# --- I/O: DEM on the analysis grid and per-pair depth products ---------------
+# --- DEM and summary statistics ---------------------------------------------
 
-def load_dem(config, profile, source=None):
+def load_dem(config, profile):
     """
-    Ground elevation (m) on the analysis grid from the DEM tiles of one
-    source (depth.dem_dirs[source], default depth.primary_dem). Tiles are
-    mosaicked in their own CRS and then resampled bilinearly by map
-    coordinates; cells without DEM data are NaN.
+    FABDEM ground elevation (m) on the analysis grid. The tiles in
+    depth.dem_dir are mosaicked in their own CRS, then resampled bilinearly
+    by map coordinates; cells without DEM data are NaN.
     """
     import glob
     import os
@@ -103,24 +97,20 @@ def load_dem(config, profile, source=None):
 
     from src.pipeline.grid import warp_to_grid
 
-    source = source or config["depth"]["primary_dem"]
-    tiles = sorted(glob.glob(os.path.join(config["depth"]["dem_dirs"][source], "*.tif")))
+    tiles = sorted(glob.glob(os.path.join(config["depth"]["dem_dir"], "*.tif")))
     if not tiles:
-        raise FileNotFoundError(f"No DEM tiles for '{source}' in {config['depth']['dem_dirs'][source]}")
+        raise FileNotFoundError(f"No DEM tiles in {config['depth']['dem_dir']}")
     datasets = [rasterio.open(t) for t in tiles]
     try:
-        nodata = datasets[0].nodata
-        mosaic, transform = merge(datasets, nodata=nodata)
-        meta = dict(datasets[0].meta, transform=transform, width=mosaic.shape[2],
-                    height=mosaic.shape[1], count=1, nodata=nodata)
+        mosaic, transform = merge(datasets)
+        meta = dict(datasets[0].meta, transform=transform, width=mosaic.shape[2], height=mosaic.shape[1])
     finally:
         for ds in datasets:
             ds.close()
     with MemoryFile() as mem:
         with mem.open(**meta) as dst:
-            dst.write(mosaic[:1])
-        dem = warp_to_grid(mem.name, profile)
-    return dem
+            dst.write(mosaic)
+        return warp_to_grid(mem.name, profile)
 
 
 def depth_stats(depth, pixel_ha):

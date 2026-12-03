@@ -1,9 +1,10 @@
 # scripts/compare_depth.py
-# Compare FLEXTH and FwDET water depth (both on the as-published UN-SPIDER VV
-# flood map) with Copernicus EMS waterDepthA rasters. EMS depth is itself a
-# DEM-based model (FABDEM), so this is a consistency check, not validation.
-# Writes data/analysis/depth_comparison_flexth_fwdet_ems.json.
-# Requires: python scripts/run_flexth.py 20230907 20230912 (default method).
+# Compare FLEXTH and FwDET water depth, both computed inside the main method's
+# radar-detected flood (no expansion into built-up areas), with Copernicus EMS
+# waterDepthA rasters. EMS depth is itself a DEM-based model (FABDEM), so this
+# is a consistency check, not validation. Writes depth/fwdet_m.tif per pair and
+# data/analysis/depth_comparison_flexth_fwdet_ems.json.
+# Requires: python scripts/run_flexth.py
 # Run from the project root: python scripts/compare_depth.py
 import json
 import os
@@ -18,7 +19,7 @@ from rasterio.enums import Resampling  # noqa: E402
 from src.utils.config import load_config  # noqa: E402
 from src.pipeline.change import load_jrc_water_mask  # noqa: E402
 from src.pipeline.depth import estimate_depth, load_dem  # noqa: E402
-from src.pipeline.grid import analysis_grid, warp_to_grid  # noqa: E402
+from src.pipeline.grid import analysis_grid, warp_to_grid, write_grid_raster  # noqa: E402
 
 EMS = {"20230907": ["EMSR692_AOI01_DEL_MONIT02_v4"],
        "20230912": ["EMSR692_AOI02_DEL_MONIT01_v3", "EMSR692_AOI03_DEL_MONIT01_v3",
@@ -49,14 +50,14 @@ def main():
     prof = analysis_grid(cfg)
     dem = load_dem(cfg, prof)
     pw = load_jrc_water_mask(cfg["paths"]["jrc_water"], prof, cfg["permanent_water"]["jrc_occurrence_threshold"])
-    pw = pw.astype(bool)
     out = {}
     for pair, prods in EMS.items():
         d = os.path.join(cfg["paths"]["analysis"], pair)
-        flood = read(os.path.join(d, "methods", "unspider_vv", "flood.tif")).astype(bool)
-        invalid = ~np.isfinite(read(os.path.join(d, "metric.tif")))
-        flexth = read(os.path.join(d, "depth", "flexth_unspider_vv", "depth_m.tif"))
+        flood = read(os.path.join(d, "methods", cfg["method"]["main"], "flood.tif")).astype(bool)
+        invalid = read(os.path.join(d, "sar_valid.tif")) == 0
+        flexth = read(os.path.join(d, "depth", "flexth_observed", "depth_m.tif"))
         fwdet, _, _ = estimate_depth(dem, flood, permanent_water=pw & ~invalid, invalid=invalid, smooth_px=5)
+        write_grid_raster(fwdet, prof, os.path.join(d, "depth", "fwdet_m.tif"))
         for prod in prods:
             tif = os.path.join(cfg["ems"]["dir"], prod, prod.replace("_v", "_waterDepthA_v") + ".tif")
             ems = warp_to_grid(tif, prof, Resampling.average)

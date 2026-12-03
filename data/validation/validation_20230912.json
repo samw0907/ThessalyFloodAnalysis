@@ -5,8 +5,15 @@
   "post": "2023-09-12",
   "post_time": "2023-09-12T16:32",
   "track": 175,
+  "main_method": "unspider_vv_settle",
   "references_independent": true,
   "note": null,
+  "sar_coverage_of_grid": 0.786,
+  "excluded_ha": {
+    "permanent_water": 55994.8,
+    "steep": 406780.7,
+    "no_data": 197741.8
+  },
   "references": {
     "aoi02_monit01": {
       "label": "EMSR692 AOI02 Palamas MONIT01 (SPOT-6/7, 12 Sep 08:54)",
@@ -49,368 +56,853 @@
       "sar_coverage_of_scored_aoi": 0.9999
     }
   },
-  "otsu": {
-    "threshold_db": 7.996,
-    "pooled": {
-      "iou": 0.475,
-      "precision": 0.953,
-      "recall": 0.486,
-      "f1": 0.644,
-      "tp": 449932,
-      "fp": 22173,
-      "fn": 474943,
-      "tn": 7375691,
-      "detected_area_ha": 18884.2,
-      "reference_area_ha": 36995.0
-    },
-    "per_reference": {
-      "aoi02_monit01": {
-        "iou": 0.544,
-        "precision": 0.953,
-        "recall": 0.559,
-        "f1": 0.705,
-        "tp": 158055,
-        "fp": 7789,
-        "fn": 124463,
-        "tn": 3287164,
-        "detected_area_ha": 6633.8,
-        "reference_area_ha": 11300.7
+  "methods": {
+    "unspider_vv": {
+      "params": {
+        "ratio": 1.25,
+        "smoothing_window": 5
       },
-      "aoi03_monit01": {
-        "iou": 0.466,
-        "precision": 0.958,
-        "recall": 0.475,
-        "f1": 0.635,
-        "tp": 150054,
-        "fp": 6582,
-        "fn": 165573,
-        "tn": 1712745,
-        "detected_area_ha": 6265.4,
-        "reference_area_ha": 12625.1
-      },
-      "aoi04_monit01": {
-        "iou": 0.615,
-        "precision": 0.939,
-        "recall": 0.641,
-        "f1": 0.762,
-        "tp": 54267,
-        "fp": 3532,
-        "fn": 30390,
-        "tn": 245938,
-        "detected_area_ha": 2312.0,
-        "reference_area_ha": 3386.3
-      },
-      "aoi05_monit02": {
-        "iou": 0.355,
-        "precision": 0.953,
-        "recall": 0.362,
-        "f1": 0.524,
-        "tp": 87556,
-        "fp": 4270,
-        "fn": 154517,
-        "tn": 2129844,
-        "detected_area_ha": 3673.0,
-        "reference_area_ha": 9682.9
-      }
-    },
-    "false_positives_on_flood_trace": {
-      "aoi02_monit01": {
-        "false_positive_ha": 311.6,
-        "on_flood_trace_ha": 224.7,
-        "share": 0.721
-      },
-      "aoi03_monit01": {
-        "false_positive_ha": 263.3,
-        "on_flood_trace_ha": 71.6,
-        "share": 0.272
-      },
-      "aoi04_monit01": {
-        "false_positive_ha": 141.3,
-        "on_flood_trace_ha": 96.2,
-        "share": 0.681
-      },
-      "aoi05_monit02": {
-        "false_positive_ha": 170.8,
-        "on_flood_trace_ha": 126.8,
-        "share": 0.742
-      }
-    }
-  },
-  "calibrated_best_case": {
-    "threshold_db": 4.0,
-    "pooled": {
-      "iou": 0.566,
-      "precision": 0.832,
-      "recall": 0.639,
-      "f1": 0.723,
-      "tp": 591258,
-      "fp": 119062,
-      "fn": 333617,
-      "tn": 7278802,
-      "detected_area_ha": 28412.8,
-      "reference_area_ha": 36995.0
-    },
-    "per_reference": {
-      "aoi02_monit01": {
-        "iou": 0.569,
-        "precision": 0.782,
-        "recall": 0.676,
-        "f1": 0.725,
-        "tp": 191106,
-        "fp": 53203,
-        "fn": 91412,
-        "tn": 3241750,
-        "detected_area_ha": 9772.4,
-        "reference_area_ha": 11300.7
-      },
-      "aoi03_monit01": {
-        "iou": 0.56,
-        "precision": 0.824,
+      "flooded_ha": 31411.3,
+      "pooled": {
+        "iou": 0.557,
+        "precision": 0.818,
         "recall": 0.636,
+        "f1": 0.715,
+        "tp": 587759,
+        "fp": 130382,
+        "fn": 337116,
+        "tn": 7267482,
+        "detected_area_ha": 28725.6,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.552,
+          "precision": 0.754,
+          "recall": 0.673,
+          "f1": 0.711,
+          "tp": 190235,
+          "fp": 62195,
+          "fn": 92283,
+          "tn": 3232758,
+          "detected_area_ha": 10097.2,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.566,
+          "precision": 0.859,
+          "recall": 0.623,
+          "f1": 0.723,
+          "tp": 196767,
+          "fp": 32261,
+          "fn": 118860,
+          "tn": 1687066,
+          "detected_area_ha": 9161.1,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.748,
+          "precision": 0.888,
+          "recall": 0.826,
+          "f1": 0.856,
+          "tp": 69921,
+          "fp": 8861,
+          "fn": 14736,
+          "tn": 240609,
+          "detected_area_ha": 3151.3,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.486,
+          "precision": 0.829,
+          "recall": 0.54,
+          "f1": 0.654,
+          "tp": 130836,
+          "fp": 27065,
+          "fn": 111237,
+          "tn": 2107049,
+          "detected_area_ha": 6316.0,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 2487.8,
+          "on_flood_trace_ha": 1359.3,
+          "share": 0.546
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 1290.4,
+          "on_flood_trace_ha": 173.8,
+          "share": 0.135
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 354.4,
+          "on_flood_trace_ha": 187.2,
+          "share": 0.528
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 1082.6,
+          "on_flood_trace_ha": 548.6,
+          "share": 0.507
+        }
+      }
+    },
+    "otsu_post_vv": {
+      "params": {
+        "threshold_db": -10.87
+      },
+      "flooded_ha": 139605.2,
+      "pooled": {
+        "iou": 0.298,
+        "precision": 0.342,
+        "recall": 0.697,
+        "f1": 0.459,
+        "tp": 644292,
+        "fp": 1238563,
+        "fn": 280583,
+        "tn": 6159301,
+        "detected_area_ha": 75314.2,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.272,
+          "precision": 0.305,
+          "recall": 0.712,
+          "f1": 0.427,
+          "tp": 201103,
+          "fp": 458126,
+          "fn": 81415,
+          "tn": 2836827,
+          "detected_area_ha": 26369.2,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.249,
+          "precision": 0.273,
+          "recall": 0.737,
+          "f1": 0.399,
+          "tp": 232465,
+          "fp": 617861,
+          "fn": 83162,
+          "tn": 1101466,
+          "detected_area_ha": 34013.0,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.58,
+          "precision": 0.608,
+          "recall": 0.926,
+          "f1": 0.734,
+          "tp": 78360,
+          "fp": 50433,
+          "fn": 6297,
+          "tn": 199037,
+          "detected_area_ha": 5151.7,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.374,
+          "precision": 0.541,
+          "recall": 0.547,
+          "f1": 0.544,
+          "tp": 132364,
+          "fp": 112143,
+          "fn": 109709,
+          "tn": 2021971,
+          "detected_area_ha": 9780.3,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 18325.0,
+          "on_flood_trace_ha": 6149.3,
+          "share": 0.336
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 24714.4,
+          "on_flood_trace_ha": 963.7,
+          "share": 0.039
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 2017.3,
+          "on_flood_trace_ha": 279.7,
+          "share": 0.139
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 4485.7,
+          "on_flood_trace_ha": 1340.2,
+          "share": 0.299
+        }
+      }
+    },
+    "unspider_vh": {
+      "params": {
+        "ratio": 1.25,
+        "smoothing_window": 5
+      },
+      "flooded_ha": 22521.6,
+      "pooled": {
+        "iou": 0.489,
+        "precision": 0.904,
+        "recall": 0.516,
+        "f1": 0.657,
+        "tp": 477255,
+        "fp": 50900,
+        "fn": 447620,
+        "tn": 7346964,
+        "detected_area_ha": 21126.2,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.564,
+          "precision": 0.882,
+          "recall": 0.61,
+          "f1": 0.721,
+          "tp": 172381,
+          "fp": 23141,
+          "fn": 110137,
+          "tn": 3271812,
+          "detected_area_ha": 7820.9,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.457,
+          "precision": 0.907,
+          "recall": 0.479,
+          "f1": 0.627,
+          "tp": 151292,
+          "fp": 15519,
+          "fn": 164335,
+          "tn": 1703808,
+          "detected_area_ha": 6672.4,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.56,
+          "precision": 0.923,
+          "recall": 0.587,
+          "f1": 0.718,
+          "tp": 49723,
+          "fp": 4143,
+          "fn": 34934,
+          "tn": 245327,
+          "detected_area_ha": 2154.6,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.415,
+          "precision": 0.928,
+          "recall": 0.429,
+          "f1": 0.587,
+          "tp": 103859,
+          "fp": 8097,
+          "fn": 138214,
+          "tn": 2126017,
+          "detected_area_ha": 4478.2,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 925.6,
+          "on_flood_trace_ha": 587.6,
+          "share": 0.635
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 620.8,
+          "on_flood_trace_ha": 129.8,
+          "share": 0.209
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 165.7,
+          "on_flood_trace_ha": 101.1,
+          "share": 0.61
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 323.9,
+          "on_flood_trace_ha": 207.6,
+          "share": 0.641
+        }
+      }
+    },
+    "otsu_post_vh": {
+      "params": {
+        "threshold_db": -18.55
+      },
+      "flooded_ha": 128649.1,
+      "pooled": {
+        "iou": 0.308,
+        "precision": 0.358,
+        "recall": 0.686,
+        "f1": 0.47,
+        "tp": 634724,
+        "fp": 1138995,
+        "fn": 290151,
+        "tn": 6258869,
+        "detected_area_ha": 70948.8,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.27,
+          "precision": 0.304,
+          "recall": 0.701,
+          "f1": 0.425,
+          "tp": 198151,
+          "fp": 452714,
+          "fn": 84367,
+          "tn": 2842239,
+          "detected_area_ha": 26034.6,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.26,
+          "precision": 0.289,
+          "recall": 0.719,
+          "f1": 0.412,
+          "tp": 227069,
+          "fp": 558901,
+          "fn": 88558,
+          "tn": 1160426,
+          "detected_area_ha": 31438.8,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.614,
+          "precision": 0.647,
+          "recall": 0.924,
+          "f1": 0.761,
+          "tp": 78206,
+          "fp": 42639,
+          "fn": 6451,
+          "tn": 206831,
+          "detected_area_ha": 4833.8,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.402,
+          "precision": 0.608,
+          "recall": 0.542,
+          "f1": 0.573,
+          "tp": 131298,
+          "fp": 84741,
+          "fn": 110775,
+          "tn": 2049373,
+          "detected_area_ha": 8641.6,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 18108.6,
+          "on_flood_trace_ha": 6649.4,
+          "share": 0.367
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 22356.0,
+          "on_flood_trace_ha": 974.5,
+          "share": 0.044
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 1705.6,
+          "on_flood_trace_ha": 265.2,
+          "share": 0.155
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 3389.6,
+          "on_flood_trace_ha": 997.1,
+          "share": 0.294
+        }
+      }
+    },
+    "unspider_vv_settle": {
+      "params": {
+        "ratio": 1.25,
+        "smoothing_window": 5,
+        "settlement_window": 11,
+        "settlement_min_share": 0.15
+      },
+      "flooded_ha": 30213.0,
+      "pooled": {
+        "iou": 0.561,
+        "precision": 0.837,
+        "recall": 0.629,
         "f1": 0.718,
-        "tp": 200848,
-        "fp": 42955,
-        "fn": 114779,
-        "tn": 1676372,
-        "detected_area_ha": 9752.1,
-        "reference_area_ha": 12625.1
+        "tp": 581793,
+        "fp": 113076,
+        "fn": 343082,
+        "tn": 7284788,
+        "detected_area_ha": 27794.8,
+        "reference_area_ha": 36995.0
       },
-      "aoi04_monit01": {
-        "iou": 0.769,
-        "precision": 0.893,
-        "recall": 0.847,
-        "f1": 0.869,
-        "tp": 71724,
-        "fp": 8610,
-        "fn": 12933,
-        "tn": 240860,
-        "detected_area_ha": 3213.4,
-        "reference_area_ha": 3386.3
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.554,
+          "precision": 0.762,
+          "recall": 0.67,
+          "f1": 0.713,
+          "tp": 189182,
+          "fp": 59249,
+          "fn": 93336,
+          "tn": 3235704,
+          "detected_area_ha": 9937.2,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.567,
+          "precision": 0.889,
+          "recall": 0.61,
+          "f1": 0.723,
+          "tp": 192493,
+          "fp": 24036,
+          "fn": 123134,
+          "tn": 1695291,
+          "detected_area_ha": 8661.2,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.75,
+          "precision": 0.892,
+          "recall": 0.825,
+          "f1": 0.857,
+          "tp": 69843,
+          "fp": 8466,
+          "fn": 14814,
+          "tn": 241004,
+          "detected_area_ha": 3132.4,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.495,
+          "precision": 0.859,
+          "recall": 0.538,
+          "f1": 0.662,
+          "tp": 130275,
+          "fp": 21325,
+          "fn": 111798,
+          "tn": 2112789,
+          "detected_area_ha": 6064.0,
+          "reference_area_ha": 9682.9
+        }
       },
-      "aoi05_monit02": {
-        "iou": 0.498,
-        "precision": 0.899,
-        "recall": 0.527,
-        "f1": 0.665,
-        "tp": 127580,
-        "fp": 14294,
-        "fn": 114493,
-        "tn": 2119820,
-        "detected_area_ha": 5675.0,
-        "reference_area_ha": 9682.9
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 2370.0,
+          "on_flood_trace_ha": 1320.7,
+          "share": 0.557
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 961.4,
+          "on_flood_trace_ha": 164.6,
+          "share": 0.171
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 338.6,
+          "on_flood_trace_ha": 186.9,
+          "share": 0.552
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 853.0,
+          "on_flood_trace_ha": 522.5,
+          "share": 0.613
+        }
+      }
+    },
+    "otsu_change": {
+      "params": {
+        "threshold_db": 8.0
+      },
+      "flooded_ha": 19248.8,
+      "pooled": {
+        "iou": 0.475,
+        "precision": 0.953,
+        "recall": 0.486,
+        "f1": 0.644,
+        "tp": 449946,
+        "fp": 22173,
+        "fn": 474929,
+        "tn": 7375691,
+        "detected_area_ha": 18884.8,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.544,
+          "precision": 0.953,
+          "recall": 0.559,
+          "f1": 0.705,
+          "tp": 158056,
+          "fp": 7783,
+          "fn": 124462,
+          "tn": 3287170,
+          "detected_area_ha": 6633.6,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.466,
+          "precision": 0.958,
+          "recall": 0.475,
+          "f1": 0.635,
+          "tp": 150045,
+          "fp": 6602,
+          "fn": 165582,
+          "tn": 1712725,
+          "detected_area_ha": 6265.9,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.616,
+          "precision": 0.939,
+          "recall": 0.641,
+          "f1": 0.762,
+          "tp": 54283,
+          "fp": 3517,
+          "fn": 30374,
+          "tn": 245953,
+          "detected_area_ha": 2312.0,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.355,
+          "precision": 0.953,
+          "recall": 0.362,
+          "f1": 0.524,
+          "tp": 87562,
+          "fp": 4271,
+          "fn": 154511,
+          "tn": 2129843,
+          "detected_area_ha": 3673.3,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 311.3,
+          "on_flood_trace_ha": 225.0,
+          "share": 0.723
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 264.1,
+          "on_flood_trace_ha": 71.6,
+          "share": 0.271
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 140.7,
+          "on_flood_trace_ha": 96.2,
+          "share": 0.684
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 170.8,
+          "on_flood_trace_ha": 126.8,
+          "share": 0.742
+        }
+      }
+    },
+    "gfm": {
+      "params": {
+        "observed_share_of_sar_valid": 0.997
+      },
+      "flooded_ha": 18190.8,
+      "pooled": {
+        "iou": 0.476,
+        "precision": 0.979,
+        "recall": 0.481,
+        "f1": 0.645,
+        "tp": 444684,
+        "fp": 9319,
+        "fn": 480191,
+        "tn": 7388545,
+        "detected_area_ha": 18160.1,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.546,
+          "precision": 0.99,
+          "recall": 0.549,
+          "f1": 0.706,
+          "tp": 155104,
+          "fp": 1546,
+          "fn": 127414,
+          "tn": 3293407,
+          "detected_area_ha": 6266.0,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.492,
+          "precision": 0.991,
+          "recall": 0.494,
+          "f1": 0.66,
+          "tp": 156069,
+          "fp": 1383,
+          "fn": 159558,
+          "tn": 1717944,
+          "detected_area_ha": 6298.1,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.728,
+          "precision": 0.945,
+          "recall": 0.76,
+          "f1": 0.843,
+          "tp": 64372,
+          "fp": 3748,
+          "fn": 20285,
+          "tn": 245722,
+          "detected_area_ha": 2724.8,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.283,
+          "precision": 0.963,
+          "recall": 0.286,
+          "f1": 0.441,
+          "tp": 69139,
+          "fp": 2642,
+          "fn": 172934,
+          "tn": 2131472,
+          "detected_area_ha": 2871.2,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 61.8,
+          "on_flood_trace_ha": 49.8,
+          "share": 0.805
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 55.3,
+          "on_flood_trace_ha": 7.4,
+          "share": 0.134
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 149.9,
+          "on_flood_trace_ha": 123.6,
+          "share": 0.824
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 105.7,
+          "on_flood_trace_ha": 83.4,
+          "share": 0.79
+        }
+      }
+    },
+    "calibrated": {
+      "params": {
+        "ratio": 1.25
+      },
+      "flooded_ha": 30213.0,
+      "pooled": {
+        "iou": 0.561,
+        "precision": 0.837,
+        "recall": 0.629,
+        "f1": 0.718,
+        "tp": 581793,
+        "fp": 113076,
+        "fn": 343082,
+        "tn": 7284788,
+        "detected_area_ha": 27794.8,
+        "reference_area_ha": 36995.0
+      },
+      "per_reference": {
+        "aoi02_monit01": {
+          "iou": 0.554,
+          "precision": 0.762,
+          "recall": 0.67,
+          "f1": 0.713,
+          "tp": 189182,
+          "fp": 59249,
+          "fn": 93336,
+          "tn": 3235704,
+          "detected_area_ha": 9937.2,
+          "reference_area_ha": 11300.7
+        },
+        "aoi03_monit01": {
+          "iou": 0.567,
+          "precision": 0.889,
+          "recall": 0.61,
+          "f1": 0.723,
+          "tp": 192493,
+          "fp": 24036,
+          "fn": 123134,
+          "tn": 1695291,
+          "detected_area_ha": 8661.2,
+          "reference_area_ha": 12625.1
+        },
+        "aoi04_monit01": {
+          "iou": 0.75,
+          "precision": 0.892,
+          "recall": 0.825,
+          "f1": 0.857,
+          "tp": 69843,
+          "fp": 8466,
+          "fn": 14814,
+          "tn": 241004,
+          "detected_area_ha": 3132.4,
+          "reference_area_ha": 3386.3
+        },
+        "aoi05_monit02": {
+          "iou": 0.495,
+          "precision": 0.859,
+          "recall": 0.538,
+          "f1": 0.662,
+          "tp": 130275,
+          "fp": 21325,
+          "fn": 111798,
+          "tn": 2112789,
+          "detected_area_ha": 6064.0,
+          "reference_area_ha": 9682.9
+        }
+      },
+      "false_positives_on_flood_trace": {
+        "aoi02_monit01": {
+          "false_positive_ha": 2370.0,
+          "on_flood_trace_ha": 1320.7,
+          "share": 0.557
+        },
+        "aoi03_monit01": {
+          "false_positive_ha": 961.4,
+          "on_flood_trace_ha": 164.6,
+          "share": 0.171
+        },
+        "aoi04_monit01": {
+          "false_positive_ha": 338.6,
+          "on_flood_trace_ha": 186.9,
+          "share": 0.552
+        },
+        "aoi05_monit02": {
+          "false_positive_ha": 853.0,
+          "on_flood_trace_ha": 522.5,
+          "share": 0.613
+        }
       }
     }
   },
-  "threshold_sweep": [
+  "calibration_sweep": [
     {
-      "threshold_db": 0.5,
-      "iou": 0.276,
-      "precision": 0.295,
-      "recall": 0.808,
-      "detected_area_ha": 101283.0
+      "ratio": 1.05,
+      "iou": 0.411,
+      "precision": 0.482,
+      "recall": 0.737
     },
     {
-      "threshold_db": 1.0,
-      "iou": 0.346,
-      "precision": 0.383,
-      "recall": 0.779,
-      "detected_area_ha": 75167.2
+      "ratio": 1.1,
+      "iou": 0.479,
+      "precision": 0.595,
+      "recall": 0.711
     },
     {
-      "threshold_db": 1.5,
-      "iou": 0.425,
-      "precision": 0.494,
-      "recall": 0.751,
-      "detected_area_ha": 56255.3
+      "ratio": 1.15,
+      "iou": 0.527,
+      "precision": 0.697,
+      "recall": 0.683
     },
     {
-      "threshold_db": 2.0,
-      "iou": 0.491,
-      "precision": 0.603,
-      "recall": 0.726,
-      "detected_area_ha": 44485.7
+      "ratio": 1.2,
+      "iou": 0.553,
+      "precision": 0.778,
+      "recall": 0.656
     },
     {
-      "threshold_db": 2.5,
-      "iou": 0.534,
-      "precision": 0.691,
-      "recall": 0.702,
-      "detected_area_ha": 37590.8
+      "ratio": 1.25,
+      "iou": 0.561,
+      "precision": 0.837,
+      "recall": 0.629
     },
     {
-      "threshold_db": 3.0,
-      "iou": 0.556,
-      "precision": 0.752,
-      "recall": 0.68,
-      "detected_area_ha": 33464.9
+      "ratio": 1.3,
+      "iou": 0.554,
+      "precision": 0.878,
+      "recall": 0.601
     },
     {
-      "threshold_db": 3.5,
-      "iou": 0.565,
-      "precision": 0.797,
-      "recall": 0.659,
-      "detected_area_ha": 30586.6
+      "ratio": 1.35,
+      "iou": 0.54,
+      "precision": 0.906,
+      "recall": 0.572
     },
     {
-      "threshold_db": 4.0,
-      "iou": 0.566,
-      "precision": 0.832,
-      "recall": 0.639,
-      "detected_area_ha": 28412.8
+      "ratio": 1.4,
+      "iou": 0.519,
+      "precision": 0.924,
+      "recall": 0.542
     },
     {
-      "threshold_db": 4.5,
-      "iou": 0.563,
-      "precision": 0.86,
-      "recall": 0.62,
-      "detected_area_ha": 26654.2
+      "ratio": 1.45,
+      "iou": 0.496,
+      "precision": 0.937,
+      "recall": 0.513
     },
     {
-      "threshold_db": 5.0,
-      "iou": 0.556,
-      "precision": 0.882,
-      "recall": 0.6,
-      "detected_area_ha": 25175.5
+      "ratio": 1.5,
+      "iou": 0.472,
+      "precision": 0.947,
+      "recall": 0.485
     },
     {
-      "threshold_db": 5.5,
-      "iou": 0.546,
-      "precision": 0.9,
-      "recall": 0.582,
-      "detected_area_ha": 23893.4
+      "ratio": 1.55,
+      "iou": 0.448,
+      "precision": 0.954,
+      "recall": 0.458
     },
     {
-      "threshold_db": 6.0,
-      "iou": 0.535,
-      "precision": 0.915,
-      "recall": 0.563,
-      "detected_area_ha": 22751.4
+      "ratio": 1.6,
+      "iou": 0.424,
+      "precision": 0.96,
+      "recall": 0.431
     },
     {
-      "threshold_db": 6.5,
-      "iou": 0.522,
-      "precision": 0.928,
-      "recall": 0.544,
-      "detected_area_ha": 21686.5
-    },
-    {
-      "threshold_db": 7.0,
-      "iou": 0.507,
-      "precision": 0.938,
-      "recall": 0.525,
-      "detected_area_ha": 20704.8
-    },
-    {
-      "threshold_db": 7.5,
-      "iou": 0.492,
-      "precision": 0.946,
-      "recall": 0.506,
-      "detected_area_ha": 19793.2
-    },
-    {
-      "threshold_db": 8.0,
-      "iou": 0.475,
-      "precision": 0.953,
-      "recall": 0.486,
-      "detected_area_ha": 18877.2
-    },
-    {
-      "threshold_db": 8.5,
-      "iou": 0.458,
-      "precision": 0.959,
-      "recall": 0.467,
-      "detected_area_ha": 18003.8
-    },
-    {
-      "threshold_db": 9.0,
-      "iou": 0.44,
+      "ratio": 1.65,
+      "iou": 0.401,
       "precision": 0.965,
-      "recall": 0.447,
-      "detected_area_ha": 17150.2
+      "recall": 0.407
     },
     {
-      "threshold_db": 9.5,
-      "iou": 0.423,
+      "ratio": 1.7,
+      "iou": 0.379,
       "precision": 0.969,
-      "recall": 0.428,
-      "detected_area_ha": 16352.0
+      "recall": 0.384
     },
     {
-      "threshold_db": 10.0,
-      "iou": 0.405,
-      "precision": 0.973,
-      "recall": 0.41,
-      "detected_area_ha": 15577.8
+      "ratio": 1.75,
+      "iou": 0.359,
+      "precision": 0.971,
+      "recall": 0.363
     },
     {
-      "threshold_db": 10.5,
-      "iou": 0.387,
-      "precision": 0.976,
-      "recall": 0.391,
-      "detected_area_ha": 14815.1
+      "ratio": 1.8,
+      "iou": 0.341,
+      "precision": 0.974,
+      "recall": 0.344
     },
     {
-      "threshold_db": 11.0,
-      "iou": 0.37,
+      "ratio": 1.85,
+      "iou": 0.324,
+      "precision": 0.977,
+      "recall": 0.326
+    },
+    {
+      "ratio": 1.9,
+      "iou": 0.307,
       "precision": 0.979,
-      "recall": 0.373,
-      "detected_area_ha": 14099.2
+      "recall": 0.31
     },
     {
-      "threshold_db": 11.5,
-      "iou": 0.353,
+      "ratio": 1.95,
+      "iou": 0.292,
       "precision": 0.981,
-      "recall": 0.356,
-      "detected_area_ha": 13410.0
+      "recall": 0.294
     },
     {
-      "threshold_db": 12.0,
-      "iou": 0.336,
+      "ratio": 2.0,
+      "iou": 0.277,
       "precision": 0.983,
-      "recall": 0.338,
-      "detected_area_ha": 12730.9
-    },
-    {
-      "threshold_db": 12.5,
-      "iou": 0.32,
-      "precision": 0.985,
-      "recall": 0.321,
-      "detected_area_ha": 12064.2
-    },
-    {
-      "threshold_db": 13.0,
-      "iou": 0.304,
-      "precision": 0.986,
-      "recall": 0.305,
-      "detected_area_ha": 11447.7
-    },
-    {
-      "threshold_db": 13.5,
-      "iou": 0.289,
-      "precision": 0.988,
-      "recall": 0.29,
-      "detected_area_ha": 10846.6
-    },
-    {
-      "threshold_db": 14.0,
-      "iou": 0.273,
-      "precision": 0.989,
-      "recall": 0.274,
-      "detected_area_ha": 10251.4
-    },
-    {
-      "threshold_db": 14.5,
-      "iou": 0.258,
-      "precision": 0.991,
-      "recall": 0.259,
-      "detected_area_ha": 9656.4
-    },
-    {
-      "threshold_db": 15.0,
-      "iou": 0.243,
-      "precision": 0.992,
-      "recall": 0.243,
-      "detected_area_ha": 9080.6
+      "recall": 0.279
     }
   ],
   "signal_separation": {
@@ -418,9 +910,5 @@
     "std_dvv_inside_db": 6.54,
     "mean_dvv_outside_db": 1.15,
     "std_dvv_outside_db": 2.39
-  },
-  "flooded_ha_full_bbox": {
-    "otsu": 19248.5,
-    "calibrated": 32793.3
   }
 }

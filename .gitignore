@@ -41,3 +41,7 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Product GeoPackages / GeoTIFFs are regenerable (scripts/export_products.py); CSVs are tracked
+outputs/products/*.gpkg
+outputs/products/*.tif

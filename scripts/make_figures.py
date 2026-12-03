@@ -1,8 +1,7 @@
 # scripts/make_figures.py
 # Figures for the README, written to outputs/figures/.
-# Requires the analysis outputs (run_analysis, run_methods, run_flexth with
-# --method unspider_vv_settle --builtup-buffer-m 40, run_flexth with the default
-# method, compare_depth, run_exposure, run_extent_summary).
+# Requires the outputs of run_analysis, run_flexth, compare_depth, run_exposure
+# and run_extent_summary.
 # Run from the project root: python scripts/make_figures.py [fig01 fig02 ...]
 import csv
 import json
@@ -28,15 +27,14 @@ from rasterio.enums import Resampling  # noqa: E402
 from rasterio.warp import transform as warp_xy  # noqa: E402
 
 from src.utils.config import load_config, get_pair  # noqa: E402
-from src.pipeline.change import load_aligned_pair, load_jrc_water_mask, pair_dir  # noqa: E402
-from src.pipeline.depth import estimate_depth, load_dem  # noqa: E402
+from src.pipeline.change import load_aligned_pair, pair_dir  # noqa: E402
+from src.pipeline.depth import load_dem  # noqa: E402
 from src.pipeline.exposure import BAND_LABELS  # noqa: E402
 from src.pipeline.grid import analysis_grid, warp_to_grid  # noqa: E402
 from src.pipeline.validate import load_pair_references  # noqa: E402
 
 OUT = os.path.join("outputs", "figures")
-MAIN = "unspider_vv_settle"
-DEPTH_RUN = "flexth_unspider_vv_settle_builtup40"
+DEPTH_RUN = "flexth_builtup"
 
 # palette (validated: categorical slots 1-3 all-pairs; orange ordinal ramp)
 INK, INK2, GRID, BASE = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
@@ -58,6 +56,7 @@ plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["Segoe UI"
                      "legend.fontsize": 11})
 
 CFG = load_config()
+MAIN = CFG["method"]["main"]
 PROF = analysis_grid(CFG)
 T = PROF["transform"]
 H, W = PROF["height"], PROF["width"]
@@ -256,7 +255,7 @@ def fig02():
     for i, r in enumerate(rows):
         ax = fig.add_axes([i / n + 0.004, top - map_h, map_w, map_h])
         pair = get_pair(CFG, r["pair"])
-        observed = np.isfinite(read(os.path.join(pair_dir(CFG, pair), "metric.tif")))
+        observed = read(os.path.join(pair_dir(CFG, pair), "sar_valid.tif")).astype(bool)
         flood = flood_map(r["pair"])
         ax.imshow(np.where(observed, 1.0, np.nan), cmap=ListedColormap([LAND]), extent=extent_of(*FULL),
                   interpolation="nearest")
@@ -297,7 +296,7 @@ def fig03():
     """Before / after / change for Palamas, 7 Sep."""
     pair = get_pair(CFG, "20230907")
     bands = load_aligned_pair(CFG, pair, PROF)
-    metric = read(os.path.join(pair_dir(CFG, pair), "metric.tif"))
+    metric = read(os.path.join(pair_dir(CFG, pair), "decrease_db.tif"))
     flood = flood_map("20230907")
     rs, cs = window(*utm(39.50, 22.07), 9)
     e = extent_of(rs, cs)
@@ -328,7 +327,7 @@ def fig03():
 def fig04():
     """Agreement map against EMS, Palamas, 12 Sep."""
     pair = get_pair(CFG, "20230912")
-    valid = np.isfinite(read(os.path.join(pair_dir(CFG, pair), "metric.tif")))
+    valid = read(os.path.join(pair_dir(CFG, pair), "sar_valid.tif")).astype(bool)
     flood = flood_map("20230912")
     ref = [r for r in load_pair_references(CFG, pair, PROF, valid) if r["spec"]["name"] == "aoi02_monit01"][0]
     ev, em = ref["eval"], ref["raster"].astype(bool)
@@ -340,8 +339,8 @@ def fig04():
     r, c = np.where(ev)
     rs, cs = slice(r.min(), r.min() + int((r.max() - r.min()) * 0.62)), slice(c.min(), c.max())
     e = extent_of(rs, cs)
-    with open(os.path.join(pair_dir(CFG, pair), "methods", MAIN, "scores.json"), encoding="utf-8") as f:
-        m = json.load(f)["per_reference"]["aoi02_monit01"]
+    with open(os.path.join("data", "validation", "validation_20230912.json"), encoding="utf-8") as f:
+        m = json.load(f)["methods"][MAIN]["per_reference"]["aoi02_monit01"]
     ratio = (rs.stop - rs.start) / (cs.stop - cs.start)
     fig, ax = plt.subplots(figsize=(9, 9 * ratio), layout="compressed")
     background(ax, rs, cs)
@@ -365,7 +364,7 @@ METHODS = [("unspider_vv_settle", "UN-SPIDER VV, settlements masked (main)"),
            ("unspider_vv", "UN-SPIDER VV, as published"), ("unspider_vh", "UN-SPIDER VH"),
            ("otsu_change", "Otsu on change (VV+VH)"), ("otsu_post_vv", "Otsu on post-event image (VV)"),
            ("otsu_post_vh", "Otsu on post-event image (VH)"), ("gfm", "Copernicus GFM"),
-           ("calibrated", "Calibrated to EMS (upper bound)")]
+           ("calibrated", "UN-SPIDER VV, ratio calibrated to EMS (upper bound)")]
 
 
 def fig05():
@@ -436,12 +435,8 @@ def fig07():
     """Depth method comparison: FwDET vs FLEXTH vs EMS, Palamas 12 Sep."""
     pair = get_pair(CFG, "20230912")
     base = pair_dir(CFG, pair)
-    flood = flood_map("20230912", "unspider_vv")
-    invalid = ~np.isfinite(read(os.path.join(base, "metric.tif")))
-    pw = load_jrc_water_mask(CFG["paths"]["jrc_water"], PROF, 75).astype(bool)
-    fwdet, _, _ = estimate_depth(load_dem(CFG, PROF), flood, permanent_water=pw & ~invalid, invalid=invalid,
-                                 smooth_px=5)
-    flexth = read(os.path.join(base, "depth", "flexth_unspider_vv", "depth_m.tif"))
+    fwdet = read(os.path.join(base, "depth", "fwdet_m.tif"))
+    flexth = read(os.path.join(base, "depth", "flexth_observed", "depth_m.tif"))
     prod = "EMSR692_AOI02_DEL_MONIT01_v3"
     ems = warp_to_grid(f"data/external/ems/{prod}/{prod.replace('_v', '_waterDepthA_v')}.tif", PROF,
                        Resampling.average)

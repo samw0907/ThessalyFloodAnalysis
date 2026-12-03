@@ -131,9 +131,6 @@ processing:
   # the full frames instead (the analysis grid crops them when resampling)
   no_subset_tracks: [175]
 
-change_detection:
-  mode: directional_decrease
-
 permanent_water:
   jrc_occurrence_threshold: 75
 
@@ -142,22 +139,28 @@ terrain:
   slope_threshold_deg: 5.0
   slope_mask: data/external/slope_mask.tif
 
+# Flood mapping, depth and exposure. Circular windows are given as a size in
+# cells (odd), with radius = size // 2 cells, exactly as in QGIS/GRASS
+# r.neighbors with the circular option, so the manual workflow matches.
+method:
+  main: unspider_vv_settle          # method used for depth, exposure and products
+  unspider_ratio: 1.25              # UN-SPIDER: post / pre (dB) above this = flood
+  smoothing_window: 5               # circular mean before the ratio (radius 40 m)
+  min_patch_ha: 0.5                 # minimum mapping unit (12 cells at 20 m)
+  settlement_window: 11             # building density window (radius 100 m)
+  settlement_min_share: 0.15        # settlement = >= 15 % of window cells touch a building
+  builtup_window: 5                 # FLEXTH exclusion: cells within 40 m of a building
+  calibration_ratios: [1.05, 2.00, 0.05]   # start, stop, step for the calibrated upper bound
+  peak_pair: "20230907"             # peak date, used for the core maximum extent
+  depth_pairs: ["20230907", "20230912"]
+
 depth:
-  primary_dem: fabdem
-  dem_dirs:
-    fabdem: data/external/dem/fabdem
-    glo30: data/external/dem/glo30
-  smooth_px: 5
+  dem_dir: data/external/dem/fabdem  # FABDEM v1-2 tiles (data/external/flexth holds FLEXTH)
+  flexth_script: data/external/flexth/FLEXTH.py
 
 buildings:
   dir: data/external/buildings/microsoft
   cache: data/vectors/buildings_microsoft.gpkg
-  # Settlement mask: SAR flood detections are not trusted in dense built-up
-  # areas (bright double-bounce returns inflate the UN-SPIDER dB ratio).
-  # A cell is 'settlement' if at least min_share of the cells within radius_m
-  # touch a building footprint.
-  settlement_radius_m: 100
-  settlement_min_share: 0.15
   settlement_mask: data/external/settlement_mask.tif
 
 ems:
@@ -174,6 +177,7 @@ paths:
   raw_scenes: data/raw
   rtc_output: data/rtc
   analysis: data/analysis
+  products: outputs/products
   external: data/external
   jrc_water: data/external/jrc_water_thessaly.tif
   snap_aux: ~/.snap/auxdata

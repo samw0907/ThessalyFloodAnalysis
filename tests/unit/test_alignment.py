@@ -6,7 +6,6 @@ import pytest
 import rasterio
 from rasterio.transform import from_origin
 
-from src.pipeline.change import compute_log_ratio
 from src.pipeline.grid import analysis_grid, snapped_grid, warp_to_grid
 
 CRS = "EPSG:32634"
@@ -38,7 +37,7 @@ def test_offset_scenes_give_zero_change_on_common_grid():
         _write_scene(pre, 600013.0, 5000007.0)
         _write_scene(post, 599926.0, 5000040.0, width=70, height=56)
         grid = _grid(600100.0, 4999900.0, 40, 30)
-        change = compute_log_ratio(warp_to_grid(pre, grid), warp_to_grid(post, grid))
+        change = warp_to_grid(post, grid) - warp_to_grid(pre, grid)
         assert change.shape == (30, 40)
         assert np.nanmax(np.abs(change)) < 0.05
 

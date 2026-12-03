@@ -14,23 +14,24 @@ UNKNOWN = "in extent, depth unknown"
 NOT_FLOODED = "not flooded"
 
 
-def depth_band(depth, flooded=True):
-    """
-    Depth band label for one building.
-    depth: building depth (m) or NaN; flooded: whether the building is in the flood extent.
-    A building in the extent with a depth of exactly 0 m (water surface at
-    or below the DEM) is put in the shallowest band.
-    """
-    if not flooded:
-        return NOT_FLOODED
-    if depth is None or not np.isfinite(depth):
-        return UNKNOWN
-    return BAND_LABELS[int(np.searchsorted(BAND_EDGES, depth, side="right"))]
-
-
 def depth_bands(depths, flooded):
-    """Vectorised depth_band over arrays of depths and flooded flags."""
-    return [depth_band(d, f) for d, f in zip(np.asarray(depths, dtype=float), np.asarray(flooded, dtype=bool))]
+    """
+    Depth band label per building: NOT_FLOODED outside the extent, UNKNOWN
+    in the extent without a depth, otherwise the band (a depth exactly on an
+    edge goes to the deeper band; 0 m goes to the shallowest band).
+    """
+    d = np.asarray(depths, dtype=float)
+    f = np.asarray(flooded, dtype=bool)
+    idx = np.searchsorted(BAND_EDGES, np.nan_to_num(d, nan=0.0), side="right")
+    labels = np.array(BAND_LABELS, dtype=object)[idx]
+    labels[f & ~np.isfinite(d)] = UNKNOWN
+    labels[~f] = NOT_FLOODED
+    return labels.tolist()
+
+
+def depth_band(depth, flooded=True):
+    """Depth band label for one building (see depth_bands)."""
+    return depth_bands([np.nan if depth is None else depth], [flooded])[0]
 
 
 # --- per-building sampling of the depth grid ---------------------------------

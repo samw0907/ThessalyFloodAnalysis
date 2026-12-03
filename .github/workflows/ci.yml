@@ -45,10 +45,9 @@ jobs:
           docker compose run --rm --no-deps thessaly python -c "
           from src.utils.config import load_config, get_passes
           from src.pipeline.download import select_frames
-          from src.pipeline.change import run_pair_change_detection
-          from src.pipeline.validate import run_pair_validation
-          from src.pipeline.depth import estimate_depth
-          from src.pipeline.exposure import depth_band
+          from src.pipeline.methods import run_pair
+          from src.pipeline.flexth import run_depth
+          from src.pipeline.exposure import classify_buildings
           cfg = load_config('config/pipeline_config.yaml')
           assert len(cfg['study_area']['processing_bbox']) == 4
           print(len(cfg['pairs']), 'pairs,', len(get_passes(cfg)), 'passes')

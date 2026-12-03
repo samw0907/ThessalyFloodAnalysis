@@ -102,7 +102,7 @@ def test_load_dem_mosaics_tiles_onto_grid(tmp_path):
     x, y = tr(CRS.from_epsg(4326), CRS.from_epsg(32634), [22.1], [39.55])
     profile = {"crs": CRS.from_epsg(32634), "transform": from_origin(round(x[0]) - 1000, round(y[0]) + 1000, 20, 20),
                "width": 100, "height": 100}
-    cfg = {"depth": {"primary_dem": "test", "dem_dirs": {"test": str(tmp_path)}}}
+    cfg = {"depth": {"dem_dir": str(tmp_path)}}
     dem = load_dem(cfg, profile)
     assert np.isfinite(dem).all()
     assert np.nanmin(dem) == pytest.approx(10.0) and np.nanmax(dem) == pytest.approx(20.0)
@@ -127,14 +127,12 @@ def test_builtup_mask_buffers_buildings(monkeypatch):
     from shapely.geometry import box
 
     import src.pipeline.exposure as exposure
-    import src.pipeline.grid as grid
     from src.pipeline.flexth import builtup_mask
 
     profile = {"crs": CRS.from_epsg(32634), "transform": from_origin(0, 400, 20, 20), "width": 20, "height": 20}
-    monkeypatch.setattr(grid, "analysis_grid", lambda cfg: profile)
     b = gpd.GeoDataFrame(geometry=[box(195, 195, 205, 205)], crs=32634)   # one house at the grid centre
     monkeypatch.setattr(exposure, "load_buildings", lambda cfg, crs: b)
-    m = builtup_mask({"processing": {"spacing": 20}}, buffer_m=40)
+    m = builtup_mask({"method": {"builtup_window": 5}}, profile)
     rows, cols = np.where(m)
     assert m[9:11, 9:11].all()                       # cells the house touches
     assert rows.min() == 7 and rows.max() == 12      # 2 cells (40 m) either side

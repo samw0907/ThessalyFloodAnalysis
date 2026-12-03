@@ -79,7 +79,7 @@ def test_compute_metrics_respects_evaluation_mask():
 
 
 def test_otsu_threshold_separates_two_populations():
-    from src.pipeline.validate import otsu_threshold
+    from src.pipeline.change import otsu_threshold
     rng = np.random.default_rng(0)
     low, high = rng.normal(1.0, 0.5, 5000), rng.normal(9.0, 1.0, 2000)
     t = otsu_threshold(np.concatenate([low, high]))
@@ -147,13 +147,13 @@ def test_flood_trace_share_of_false_positives():
     assert out["share"] == pytest.approx(0.5)
 
 
-def test_classify_respects_exclusions_and_mmu():
-    from src.pipeline.change import classify
-    metric = np.zeros((20, 20), dtype=np.float32)
-    metric[2:8, 2:8] = 10.0                          # 36 px patch
-    metric[15, 15] = 10.0                            # isolated pixel
+def test_finalise_respects_exclusions_and_mmu():
+    from src.pipeline.methods import finalise
+    raw = np.zeros((20, 20), dtype=bool)
+    raw[2:8, 2:8] = True                             # 36 px patch
+    raw[15, 15] = True                               # isolated pixel
     excluded = np.zeros((20, 20), dtype=bool)
     excluded[2:8, 2:4] = True                        # permanent water inside the patch
-    mask = classify(metric, 3.0, excluded, min_pixels=12)
+    mask = finalise(raw, excluded, min_px=12)
     assert mask[2:8, 4:8].all() and not mask[2:8, 2:4].any()
     assert mask[15, 15] == 0

@@ -1,55 +1,35 @@
 # scripts/run_analysis.py
-# Per-pair analysis: slope mask (once) -> change detection + Otsu flood map ->
-# validation against the pair's EMS references. Pairs whose RTC inputs are not
-# yet available are skipped.
+# Flood mapping and validation for every image pair: each method is mapped
+# from the same aligned images and masks and scored against the pair's
+# Copernicus EMS references. Writes the flood maps under
+# data/analysis/<pair>/methods/, a summary per pair to
+# data/validation/validation_<pair>.json and the comparison table
+# data/validation/method_comparison.csv. The slope and settlement masks are
+# built on first use.
 # Run from the project root: python scripts/run_analysis.py [pair names...]
+import csv
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.utils.config import load_config, get_pair  # noqa: E402
-from src.pipeline.composite import find_rtc_file  # noqa: E402
-from src.pipeline.change import run_pair_change_detection  # noqa: E402
-from src.pipeline.validate import run_pair_validation  # noqa: E402
-
-
-def inputs_ready(config, pair):
-    try:
-        for date in (pair["pre"], pair["post"]):
-            for pol in config["processing"]["polarizations"]:
-                find_rtc_file(config["paths"]["rtc_output"], date, pol)
-        return True
-    except (FileNotFoundError, OSError):
-        return False
+from src.pipeline.methods import run_pair  # noqa: E402
 
 
 def main():
     config = load_config()
     pairs = [get_pair(config, n) for n in sys.argv[1:]] or config["pairs"]
-
-    slope_path = config["terrain"]["slope_mask"]
-    if not os.path.exists(slope_path):
-        from src.pipeline.terrain import build_slope_mask
-        print("Building slope mask on the analysis grid...")
-        build_slope_mask(config)
-
-    results = []
-    for pair in pairs:
-        if not inputs_ready(config, pair):
-            print(f"[{pair['name']}] RTC inputs not available yet; skipping")
-            continue
-        run_pair_change_detection(config, pair)
-        results.append(run_pair_validation(config, pair))
-
-    print("\n" + "=" * 78)
-    print(f"{'pair':10s} {'Otsu dB':>8s} {'IoU':>6s} {'P':>6s} {'R':>6s} | {'cal dB':>7s} {'IoU':>6s}  refs")
-    for s in results:
-        o, c = s["otsu"], s["calibrated_best_case"]
-        print(f"{s['pair']:10s} {o['threshold_db']:8.2f} {o['pooled']['iou']:6.3f} "
-              f"{o['pooled']['precision']:6.3f} {o['pooled']['recall']:6.3f} | "
-              f"{c['threshold_db']:7.2f} {c['pooled']['iou']:6.3f}  "
-              f"{'independent' if s['references_independent'] else 'same-image (consistency)'}")
+    rows = [row for pair in pairs for row in run_pair(config, pair)]
+    if sys.argv[1:]:
+        print("Subset of pairs run: method_comparison.csv not rewritten")
+        return
+    path = os.path.join("data", "validation", "method_comparison.csv")
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Wrote {len(rows)} rows to {path}")
 
 
 if __name__ == "__main__":

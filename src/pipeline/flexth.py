@@ -87,25 +87,57 @@ def depth_metres(wd_cm, flood_or_expanded=None):
     return out
 
 
-def builtup_mask(config, buffer_m=40.0):
+def builtup_mask(config, profile):
     """
-    Cells on the analysis grid within buffer_m of a building footprint: the
-    areas where SAR cannot reliably see floodwater (walls and water together
-    return a bright double-bounce signal). Used as FLEXTH's exclusion mask so
-    that water can be propagated into towns where the terrain allows.
+    Cells within method.builtup_window of a building footprint (circular,
+    radius = window // 2 cells): where SAR cannot reliably see floodwater.
+    Passed to FLEXTH as its exclusion mask, so water can be spread into towns
+    wherever the terrain lies below the nearby water level.
     """
-    from rasterio.features import rasterize
     from scipy import ndimage
 
-    from src.pipeline.exposure import load_buildings
-    from src.pipeline.grid import analysis_grid
+    from src.pipeline.methods import buildings_touched, circular_kernel
+    return ndimage.binary_dilation(buildings_touched(config, profile),
+                                   structure=circular_kernel(config["method"]["builtup_window"]))
+
+
+RUNS = {"flexth_observed": False, "flexth_builtup": True}   # run name -> spread water into built-up areas
+
+
+def run_depth(config, pair, run):
+    """
+    FLEXTH depth for the main method's flood map of a pair. Run
+    'flexth_observed' estimates depth inside the radar-detected flood only;
+    'flexth_builtup' also spreads water into built-up areas. Writes
+    paths.analysis/<pair>/depth/<run>/depth_m.tif, extent_origin.tif
+    (1 = radar-detected, 2 = inferred) and depth_stats.json.
+    """
+    import json
+
+    import rasterio
+
+    from src.pipeline.change import pair_dir
+    from src.pipeline.depth import depth_stats
+    from src.pipeline.grid import analysis_grid, write_grid_raster
 
     profile = analysis_grid(config)
-    b = load_buildings(config, profile["crs"])
-    shape_ = (profile["height"], profile["width"])
-    touched = rasterize(((g, 1) for g in b.geometry), out_shape=shape_, transform=profile["transform"],
-                        all_touched=True, dtype="uint8").astype(bool)
-    radius = buffer_m / config["processing"]["spacing"]
-    r = int(np.ceil(radius))
-    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
-    return ndimage.binary_dilation(touched, structure=np.hypot(yy, xx) <= radius)
+    base = pair_dir(config, pair)
+    with rasterio.open(os.path.join(base, "methods", config["method"]["main"], "flood.tif")) as src:
+        flood = src.read(1).astype(bool)
+    run_dir = os.path.join(base, "depth", run)
+    exclusion = builtup_mask(config, profile) & ~flood if RUNS[run] else None
+    prepare_inputs(config, flood, run_dir, exclusion=exclusion)
+    with rasterio.open(run_flexth(config["depth"]["flexth_script"], run_dir)) as src:
+        depth = depth_metres(src.read(1), None if RUNS[run] else flood)
+    origin = np.where(np.isfinite(depth), np.where(flood, 1, 2), 0).astype(np.uint8)
+    write_grid_raster(depth, profile, os.path.join(run_dir, "depth_m.tif"))
+    write_grid_raster(origin, profile, os.path.join(run_dir, "extent_origin.tif"), dtype="uint8", nodata=0)
+    pixel_ha = config["processing"]["spacing"] ** 2 / 10000
+    stats = {"pair": pair["name"], "run": run, "flood_method": config["method"]["main"],
+             "observed_ha": round(float((origin == 1).sum()) * pixel_ha, 1),
+             "inferred_ha": round(float((origin == 2).sum()) * pixel_ha, 1),
+             "depth_observed": depth_stats(np.where(origin == 1, depth, np.nan), pixel_ha),
+             "depth_inferred": depth_stats(np.where(origin == 2, depth, np.nan), pixel_ha)}
+    with open(os.path.join(run_dir, "depth_stats.json"), "w", encoding="utf-8") as f:
+        json.dump(stats, f, indent=2)
+    return stats
