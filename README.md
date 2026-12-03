@@ -1,162 +1,206 @@
 # Storm Daniel floods, Thessaly (Greece), September 2023: flood extent, depth and building exposure from Sentinel-1
 
-Storm Daniel brought record rainfall to central Greece on 4–7 September 2023 and flooded large parts of the Thessaly plain. This project maps the floods with free Sentinel-1 radar imagery and Copernicus data. It produces:
+Storm Daniel brought record rainfall to central Greece on 4–7 September 2023, flooding large parts of the Thessaly plain. This project maps the event using freely available Sentinel-1 synthetic aperture radar (SAR) imagery and Copernicus data. It produces:
 
-- **flood extent** on five dates (6–19 Sep), plus a maximum extent;
-- **flood depth** at the peak, estimated from the terrain;
-- **flooded buildings by depth band**;
-- **validation** against independent Copernicus Emergency Management Service (EMS) maps.
+- **flood extent** on five dates between 6 and 19 September, and the maximum flood extent;
+- **flood depth** at the flood peak, estimated from terrain;
+- **building exposure**, as counts of flooded buildings by depth band;
+- **validation** against independent Copernicus Emergency Management Service (EMS) flood maps.
 
-It also compares several standard flood-mapping methods side by side.
-
-The whole workflow is scripted in Python and can be repeated by hand in QGIS.
+Several established flood-mapping methods are also compared on the same data. The workflow is implemented in Python and is designed to be reproducible manually in QGIS.
 
 ![Estimated flood depth and flooded buildings, 7 September 2023](outputs/figures/fig01_depth_buildings_20230907.png)
 
+*Figure 1. Estimated water depth and flooded buildings at the flood peak (7 September 2023, 16:24 UTC). Filled markers are buildings where Sentinel-1 detected floodwater; hollow markers are buildings in built-up areas where flooding was inferred from terrain.*
+
 ## Key results
 
-| | |
+| Measure | Value |
 |---|---|
-| **Peak flood extent observed by radar** (7 Sep 16:24 UTC) | **653 km²** |
-| Additional water inferred in built-up areas | 77 km² |
-| Median estimated depth (radar-observed flood, 7 Sep) | 0.58 m (90th percentile 1.77 m) |
+| **Flood extent detected by Sentinel-1**, 7 Sep 16:24 UTC | **653 km²** |
+| Additional flooding inferred in built-up areas | 77 km² |
+| Maximum flood extent, 6–19 Sep | 751 km² |
+| Median estimated depth in the detected flood, 7 Sep | 0.58 m (90th percentile 1.77 m) |
 | **Flooded buildings, 7 Sep** | **22,273** |
-| – depth < 0.6 m / 0.6–1.5 m / 1.5–2.4 m / > 2.4 m | 14,652 / 6,442 / 1,016 / 163 |
-| – where radar observed floodwater / inferred in built-up areas | 2,516 / 19,757 |
-| **Validation, 12 Sep** (four EMS areas, independent optical reference taken the same day) | **IoU 0.568, precision 0.85, recall 0.63** |
+| – by depth: < 0.6 m / 0.6–1.5 m / 1.5–2.4 m / > 2.4 m | 14,652 / 6,442 / 1,016 / 163 |
+| – detected by radar / inferred in built-up areas | 2,516 / 19,757 |
+| **Validation, 12 Sep**: four EMS areas, optical reference acquired the same day | **IoU 0.568**, precision 0.852, recall 0.630 |
 
-**IoU** (intersection over union) is the overlap between our flood map and the reference, divided by their combined area. 1 means a perfect match.
+**Validation metrics:**
+- **IoU** (intersection over union): the overlap between the mapped flood and the reference, divided by their combined area. A value of 1 is a perfect match.
+- **Precision:** the share of mapped flood that the reference confirms.
+- **Recall:** the share of the reference flood that was detected.
 
-These figures are estimates. Validation, depth accuracy and building counts each have limits, set out in [Limitations](#limitations).
+All values are estimates. The main sources of uncertainty are described under [Limitations](#limitations).
 
-## How it works
+## Method summary
 
-1. **Images.** For each flood date we use a Sentinel-1 radar image and a "before" image from the same orbit track, 12 days earlier. A track is a fixed orbit path, so the same track means the same viewing geometry, and any change comes from the ground, not the angle. Both images are calibrated and terrain-corrected in ESA SNAP, giving γ⁰ backscatter (the radar return) at 20 m resolution. Then both are resampled onto one common grid.
-2. **Flood extent.** Calm water reflects the radar signal away from the satellite, so flooded fields turn dark. We flag pixels that became clearly darker using the UN-SPIDER Recommended Practice rule: after ÷ before (in dB) above 1.25. We then remove:
+1. **Imagery.** Each flood date is paired with a pre-event Sentinel-1 image from the same relative orbit, acquired 12–24 days earlier. Images from the same orbit share the same viewing geometry, so differences between them reflect changes on the ground. Both images are calibrated and terrain-corrected in ESA SNAP to γ⁰ backscatter at 20 m resolution, then resampled onto a common grid.
+2. **Flood extent.** Calm open water reflects the radar signal away from the sensor, so flooded land appears darker than before the event. Pixels are classified as flooded using the UN-SPIDER Recommended Practice change rule: post-event ÷ pre-event backscatter (dB) greater than 1.25. Four masks are then applied:
    - permanent water;
    - slopes steeper than 5°;
    - patches smaller than 0.5 ha;
    - dense settlements, where radar detections are unreliable.
-3. **Depth.** At the edge of a flood the water meets the ground, so ground height along the edge gives the water level. FLEXTH (EC Joint Research Centre) estimates this from many edge points on the FABDEM terrain model; depth = water level − ground. FLEXTH also spreads water into built-up areas where the terrain allows, because radar cannot see water between buildings.
-4. **Buildings.** Each Microsoft building footprint is sampled at its centre and classed into depth bands of < 0.6, 0.6–1.5, 1.5–2.4 and > 2.4 m (roughly 2, 5 and 8 ft). Buildings in observed and inferred water are kept separate.
-5. **Validation.** We compare against Copernicus EMS flood maps drawn from optical satellite images taken the same day. Scoring happens only where EMS actually mapped (cloud-free, inside its area of interest).
+3. **Flood depth.** Along the flood edge the water surface meets the ground, so terrain elevation at the edge approximates the water level. The FLEXTH tool (European Commission Joint Research Centre) derives the water level from many edge points on the FABDEM terrain model and computes depth as water level minus ground elevation. Because radar cannot detect water between buildings, FLEXTH also extends the flood into built-up areas where the terrain lies below the adjacent water level. These areas are reported separately as *inferred*.
+4. **Building exposure.** Each Microsoft Global ML building footprint is sampled at its centre point and assigned to a depth band: < 0.6, 0.6–1.5, 1.5–2.4 or > 2.4 m (approximately 2, 5 and 8 ft).
+5. **Validation.** Flood maps are compared with Copernicus EMS delineations derived from optical imagery acquired on the same day. Only areas that EMS analysed are scored: cloud-free parts of its area of interest that Sentinel-1 also imaged.
 
-Full details, with every decision and the reasons for it, are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+The complete methodology, including every parameter and the reasoning behind each decision, is given in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
-## Results in figures
+## Results
 
 ### Flood extent over time
 
 ![Flood extent over time](outputs/figures/fig02_extent_timeseries.png)
 
-The flood peaked around 7 September at about 650 km² of radar-visible water. By 12 September it had receded to about 290 km², and by 18–19 September to about 250 km².
+*Figure 2. Flood extent on each Sentinel-1 date, and flooded area over time.*
 
-Each date comes from a different orbit track, so the imaged area differs slightly. The **maximum extent** is **751 km²**, counting land flooded on the peak date (7 Sep) or on at least two dates. Counting land flooded on any single date gives 974 km², but that includes false alarms from the weaker dates, so treat it as an upper bound.
+- **Recession:** detected flood extent peaked at approximately 650 km² on 7 September, then fell to approximately 290 km² on 12 September and 250 km² on 18–19 September.
+- **Coverage:** each date was acquired from a different relative orbit, so the imaged area varies slightly between dates.
+- **Maximum flood extent (751 km²):** land detected as flooded on the peak date or on at least two dates.
+- **Union of all dates (974 km²):** this is an upper bound, because it also accumulates false detections from the lower-quality dates.
 
-### What the radar sees
+### Change detection
 
 ![Before, after and change around Palamas](outputs/figures/fig03_backscatter_change_palamas.png)
+
+*Figure 3. VV backscatter before (26 August) and after (7 September) the flood near Palamas, and the resulting decrease. Flooded fields become dark; the orange outline marks the mapped flood extent.*
 
 ### Validation against Copernicus EMS
 
 ![Agreement map, Palamas, 12 September](outputs/figures/fig04_validation_palamas_20230912.png)
 
+*Figure 4. Agreement between the Sentinel-1 flood map and the Copernicus EMS delineation for the Palamas area, 12 September 2023.*
+
 | Date | Reference | IoU | Precision | Recall |
 |---|---|---|---|---|
-| **12 Sep** | 4 EMS areas, SPOT optical, same day | **0.568** | 0.852 | 0.630 |
+| **12 Sep** | 4 EMS areas, SPOT-6/7, same day | **0.568** | 0.852 | 0.630 |
 | **19 Sep** | 3 EMS areas, WorldView-2, same day | 0.422 | 0.496 | 0.739 |
 | **18 Sep** | 1 EMS area, WorldView-2, same day | 0.195 | 0.270 | 0.411 |
-| 7 Sep | EMS map made from the same Sentinel-1 image | 0.720 | 0.756 | 0.938 |
-| 6 Sep | EMS map made from the same Sentinel-1 image | 0.430 | 0.600 | 0.602 |
+| 7 Sep | EMS map derived from the same Sentinel-1 image | 0.720 | 0.756 | 0.938 |
+| 6 Sep | EMS map derived from the same Sentinel-1 image | 0.430 | 0.600 | 0.602 |
 
-Only the 12, 18 and 19 Sep comparisons are **independent**. EMS produced its 6 and 7 Sep maps from the same Sentinel-1 images we use, so those rows show how well two methods agree, not how accurate either is.
+**Independence:** only the 12, 18 and 19 September comparisons are independent. EMS derived its 6 and 7 September maps from the same Sentinel-1 acquisitions, so those rows measure agreement between two methods rather than accuracy.
 
-When the radar map says "flooded", it is usually right. Its misses are mostly patchy fields where the radar shows no darkening at all: likely flooded crops (stems plus water brighten the signal) or wet ground that the optical analysts mapped as flood. In three of the four 12 Sep areas, 58–65 % of the false alarms fall on ground EMS labels "flood trace", meaning recently drained.
+**What the 12 September results show:**
+- **High precision:** most areas mapped as flooded are confirmed by the reference.
+- **Misses:** most missed flooding lies in fields that show no backscatter decrease at all. That is consistent with flooded standing crops, where water and stems together brighten the signal, or with saturated ground mapped as flood in the optical imagery.
+- **False detections:** in three of the four areas, 58–65 % of false detections fall on ground that EMS classifies as "flood trace", i.e. recently drained.
 
-### Comparing flood-mapping methods
+### Comparison of flood-mapping methods
 
 ![Method comparison](outputs/figures/fig05_method_comparison.png)
 
-There is no single standard method for SAR flood mapping. So we ran several established "blind" methods (no reference data used) on the same images and scored them the same way. We also included Copernicus Global Flood Monitoring (GFM), an automated operational service, and a "calibrated" best case where the threshold was tuned to the EMS maps.
+*Figure 5. IoU against Copernicus EMS for each method and date. "Blind" methods use no reference data; the calibrated threshold is tuned against EMS and represents a best case.*
 
-- **A single image is not enough.** Thresholding only the flood-day image works at the peak, when water fills much of the image. On other dates it splits dry land into two classes and flags much of it as water.
-- **Before/after change detection is robust.** The simple UN-SPIDER rule scores as well as the tuned threshold on 12 Sep.
-- **No method wins everywhere.** Every method struggles on 18 Sep, when the radar signal was weak.
+SAR flood mapping has no single standard method; operational services use several established approaches. The following were therefore applied to the same images and scored identically:
+- UN-SPIDER change rule (VV and VH);
+- Otsu thresholding of the change image;
+- Otsu thresholding of the post-event image alone (VV and VH);
+- the Copernicus Global Flood Monitoring (GFM) automated product;
+- a threshold calibrated against EMS.
 
-### Towns: a known weak spot, handled explicitly
+Three findings:
+- **Single-image thresholding is unreliable.** Otsu thresholding of the post-event image performs well only at the flood peak, when water occupies a large share of the image. On later dates the histogram has a single dominant mode (dry land), which the threshold then splits, misclassifying large areas of dry land as water.
+- **Change detection is robust.** Including a pre-event image removes most of these errors. On 12 September the fixed UN-SPIDER rule matches the calibrated threshold without using any reference data.
+- **No method performs best on every date.** All methods score poorly on 18 September, when the backscatter decrease over the reference flood was weak.
+
+### Settlements
 
 ![Settlement mask, Larissa](outputs/figures/fig06_settlement_mask_larissa.png)
 
-### Depth and flooded buildings
+*Figure 6. Flood detections in Larissa city on 12 September 2023, with and without the settlement mask.*
+
+**Why towns produce false detections:**
+- Built-up areas return strong radar backscatter, because walls and the ground act as corner reflectors, so values are close to 0 dB.
+- The UN-SPIDER rule is a ratio of dB values, so small changes in such pixels produce large ratios. For example, a change from −3.4 to −5.0 dB gives a ratio of 1.47, which exceeds the threshold.
+
+**How this is handled:** radar detections are therefore excluded in dense settlements. Flooding there is inferred from terrain during the depth step (Figure 1) and reported separately.
+
+### Flood depth
 
 ![Depth methods compared](outputs/figures/fig07_depth_methods_palamas.png)
 
+*Figure 7. Water depth from two terrain-based methods applied to the same flood map, alongside the Copernicus EMS depth product. Bias and correlation (r) are relative to EMS.*
+
+**FwDET** takes the water level from the single nearest flood-edge pixel. Because SAR flood maps are fragmented, this leads it to underestimate depth here.
+
+**FLEXTH** averages up to 200 edge pixels and fills small gaps first, and matches the EMS depth pattern more closely. The EMS product is itself a terrain-based model, so this comparison indicates consistency rather than accuracy.
+
+### Building exposure
+
 ![Buildings by depth band](outputs/figures/fig08_buildings_by_depth_band.png)
 
-### Image timing
+*Figure 8. Flooded buildings by depth band on 7 and 12 September, split into buildings where flooding was detected by radar and buildings in inferred built-up flooding.*
+
+### Acquisition timing
 
 ![Acquisition timeline](outputs/figures/fig09_acquisition_timeline.png)
 
+*Figure 9. Sentinel-1 acquisitions and Copernicus EMS reference images. Each post-event image is paired with a pre-event image from the same orbit; independent references were acquired on the same day as the radar images.*
+
 ## Limitations
 
-- **Radar cannot see water in towns or under crops.**
-  - **Towns:** radar detections in dense settlements are masked out. Flooding there is inferred from the terrain and reported separately. Most flooded buildings (19,757 of 22,273 on 7 Sep) are in this inferred category.
-  - **Crops:** water under standing crops brightens the signal rather than darkening it, and is largely missed.
-- **Depths are indicative.** They come from a 30 m terrain model with about 1–2 m vertical error. In villages they are underestimated: Metamorfosi was reported under 4–5 m of water, while this method gives about 0.4 m (median) and 2.5 m (maximum) there. EMS's own depth product shows the same pattern. Treat depth as bands, not exact values.
-- **Timing.** Sentinel-1 images the area every few days, and floods change within hours. The closest image to the peak was 7 Sep 16:24 UTC, possibly after the highest water in places.
-- **Validation is limited by the reference maps.**
-  - Optical references have their own errors.
-  - Clouds left 28–34 % of the Karditsa area unmapped on 12 and 18 Sep.
-  - On 12 Sep the Stefanovikio area was only partly imaged by Sentinel-1.
-- **20 m resolution** blurs narrow channels, streets and individual plots. Commercial high-resolution, high-revisit SAR constellations address exactly these limits.
+- **Urban areas and vegetation.** SAR cannot reliably detect water between buildings or beneath standing crops.
+  - **Settlements:** flooding is inferred from terrain only. These inferred areas account for most flooded buildings: 19,757 of 22,273 on 7 September.
+  - **Crops:** flooded crops are largely missed.
+- **Depth accuracy.** Depths derive from a 30 m terrain model with roughly 1–2 m vertical error, comparable to many flood depths.
+  - **Villages:** depths are underestimated. Metamorfosi was reported to be under 4–5 m of water; the estimates there are a median of 0.4 m and a maximum of 2.5 m. The EMS depth product shows the same pattern.
+  - **How to use the depths:** treat them as indicative depth bands rather than precise values.
+- **Acquisition timing.** Sentinel-1 revisits the area every few days, whereas flood levels change within hours. The image closest to the peak (7 September, 16:24 UTC) may post-date the maximum water level in places.
+- **Reference data.**
+  - Optical reference maps contain their own errors.
+  - Cloud cover left 28–34 % of the Karditsa area unanalysed on 12 and 18 September.
+  - Sentinel-1 imaged only part of the Stefanovikio area on 12 September.
+- **Spatial resolution.** At 20 m, narrow channels, streets and individual buildings are not resolved. High-resolution, high-revisit commercial SAR addresses these limits.
 
-## Repository layout
+## Repository structure
 
 ```
-config/pipeline_config.yaml   study area, image pairs, references, parameters
-src/pipeline/                 download, process (SNAP), grid, change, methods, validate,
-                              terrain, depth, flexth, exposure
-scripts/                      runnable steps (see below)
+config/pipeline_config.yaml   study area, image pairs, reference products, parameters
+src/pipeline/                 download, processing (SNAP), grid, change detection, methods,
+                              validation, terrain, depth, FLEXTH interface, exposure
+scripts/                      processing steps (see below)
 tests/unit/                   unit tests (pytest)
 outputs/figures/              figures shown above
 docs/METHODOLOGY.md           full methodology
 ```
 
-## How to run
+## Running the workflow
 
 Requirements:
-- Python 3.11+ with `requirements.txt` installed;
-- ESA SNAP 9 or later (with `gpt` on the system);
-- a free Copernicus Data Space account. Credentials go in `config/.env` as `CDSE_USER` and `CDSE_PASSWORD`; this file is never committed.
+- Python 3.11 or later, with the packages in `requirements.txt`;
+- ESA SNAP 9 or later (`gpt` available on the system);
+- a Copernicus Data Space Ecosystem account, with credentials stored in `config/.env` as `CDSE_USER` and `CDSE_PASSWORD`. This file is excluded from version control.
 
 ```bash
-python scripts/download_external.py     # FABDEM, building footprints, FLEXTH script, Natural Earth
-python scripts/check_scenes.py          # check Sentinel-1 coverage of every pass
-python scripts/run_processing.py        # download and geocode all passes (hours; SNAP)
+python scripts/download_external.py     # FABDEM, building footprints, FLEXTH, Natural Earth
+python scripts/check_scenes.py          # Sentinel-1 coverage check for every pass
+python scripts/run_processing.py        # download and geocode all passes (several hours; SNAP)
 python scripts/fetch_ems.py             # Copernicus EMS EMSR692 reference products
 python scripts/download_jrc.py          # JRC Global Surface Water occurrence
 python scripts/prepare_terrain.py       # slope mask on the analysis grid
-python scripts/run_analysis.py          # change detection + validation per pair
-python scripts/run_methods.py           # all methods, incl. GFM download -> method_comparison.csv
+python scripts/run_analysis.py          # change detection and validation per pair
+python scripts/run_methods.py           # all methods, including GFM -> method_comparison.csv
 python scripts/run_flexth.py 20230907 20230912 --method unspider_vv_settle --builtup-buffer-m 40
 python scripts/run_exposure.py 20230907 20230912
-python scripts/run_flexth.py 20230907 20230912   # depth on the as-published map, for comparison
+python scripts/run_flexth.py 20230907 20230912   # depth on the unmasked map, for comparison
 python scripts/compare_depth.py
 python scripts/run_extent_summary.py
 python scripts/make_figures.py
 ```
 
-`download_external.py` puts each dataset in its own folder under `data/external/`. The FLEXTH script is downloaded unmodified, and `run_flexth.py` points it at the project's input and output folders.
+Each external dataset is stored in its own folder under `data/external/`. The FLEXTH script is used unmodified; `run_flexth.py` supplies its input and output locations.
 
-Tests and lint: `pytest tests/unit` and `flake8 src scripts tests`. CI runs both, plus a Docker smoke test.
+Testing: `pytest tests/unit` and `flake8 src scripts tests`. Continuous integration runs both, together with a Docker build test.
 
-## Data and credits
+## Data sources and credits
 
 - Contains modified Copernicus Sentinel data (2023), processed with ESA SNAP via pyroSAR.
-- Copernicus Emergency Management Service © European Union: Rapid Mapping activation EMSR692; Global Flood Monitoring (GFM).
-- FABDEM v1-2 (Hawker et al. 2022), University of Bristol, CC BY-NC-SA 4.0.
+- Copernicus Emergency Management Service, © European Union: Rapid Mapping activation EMSR692; Global Flood Monitoring (GFM).
+- FABDEM v1-2 (Hawker et al., 2022), University of Bristol, CC BY-NC-SA 4.0.
 - Microsoft Global ML Building Footprints, ODbL.
-- JRC Global Surface Water (Pekel et al. 2016).
-- FLEXTH: Betterle, A. & Salamon, P. (2024), *Water depth estimate and flood extent enhancement for satellite-based inundation maps*, NHESS 24, 2817–2836. Code: EC JRC, EUPL 1.2.
-- UN-SPIDER Recommended Practice: Flood mapping and damage assessment using Sentinel-1 SAR data in Google Earth Engine.
+- JRC Global Surface Water (Pekel et al., 2016).
+- FLEXTH: Betterle, A. & Salamon, P. (2024). Water depth estimate and flood extent enhancement for satellite-based inundation maps. *Natural Hazards and Earth System Sciences*, 24, 2817–2836. Code: European Commission JRC, EUPL 1.2.
+- UN-SPIDER Recommended Practice: Flood Mapping and Damage Assessment Using Sentinel-1 SAR Data in Google Earth Engine.
 - Natural Earth (public domain).

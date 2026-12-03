@@ -45,8 +45,8 @@ All images are Sentinel-1A IW GRD (high resolution, VV+VH), downloaded from the 
 **Frames and slice assembly.**
 - **What a frame is:** Sentinel-1 records a continuous strip along its orbit, and ESA distributes it in consecutive "frames" of about 25 seconds.
 - **The problem:** on every track used here, the frame boundary crosses the study area, so a single frame would miss 40–60 % of it.
-- **The fix:** we download every frame of the pass that intersects the area (always two consecutive frames of the same datatake: same satellite, orbit and minute) and join them with SNAP's Slice Assembly before processing.
-- **Why it's safe:** this reconstructs the original strip. It is not a mosaic of different acquisitions.
+- **The fix:** every frame of the pass that intersects the area is downloaded (always two consecutive frames of the same datatake: same satellite, orbit and minute), and the frames are joined with SNAP Slice Assembly before processing.
+- **Why this is valid:** joining reconstructs the original strip. It is not a mosaic of different acquisitions.
 - **Check before use:** catalogue coverage of the study area is checked for every pass before downloading (`scripts/check_scenes.py`): 89–98 % per pass.
 
 ## 3. Pre-processing
@@ -63,7 +63,7 @@ Each pass is processed in ESA SNAP via pyroSAR (`src/pipeline/process.py`):
 
 ## 4. Common analysis grid
 
-Outputs for different dates start at slightly different map positions, often tens of metres apart. Subtracting two rasters pixel by pixel when their grids don't line up creates false change along every edge.
+Outputs for different dates start at slightly different map positions, often tens of metres apart. Subtracting two rasters pixel by pixel when their grids are misaligned creates false change along every edge.
 
 So every raster in the analysis is **resampled by map coordinates onto one grid** (`src/pipeline/grid.py`):
 - **Extent:** the study area in UTM 34N, with edges snapped to multiples of 20 m: x 563,200–666,760 m, y 4,334,780–4,424,000 m, giving 5178 × 4461 pixels.
@@ -83,7 +83,7 @@ This follows the UN-SPIDER Recommended Practice for flood mapping with Sentinel-
 
 **What the ratio means:** land backscatter is negative in dB. A ratio above 1.25 means the after value is at least 25 % more negative, i.e. clearly darker, which is what calm water does.
 
-**Where the 1.25 comes from:** UN-SPIDER states it was chosen "through trial and error" and may be adjusted. We use it unchanged, which makes this a fully **blind** method: no local reference data is used.
+**Where the 1.25 comes from:** UN-SPIDER states it was chosen "through trial and error" and may be adjusted. It is used unchanged, which makes this a fully **blind** method: no local reference data is used.
 
 **Bright pixels:** pixels whose smoothed before value is 0 dB or brighter are not classified. For them a ratio above 1.25 would mean the pixel got brighter.
 
@@ -94,7 +94,7 @@ This follows the UN-SPIDER Recommended Practice for flood mapping with Sentinel-
 | Step | Rule | Why |
 |---|---|---|
 | Permanent water | JRC Global Surface Water occurrence ≥ 75 % (1984–2021) | Rivers and lakes are water before and after; they are not flood |
-| Steep slopes | Slope > 5° from SRTM 1″, smoothed (Gaussian, σ = 2 px) before computing slope | Floods don't sit on slopes. 5° keeps embankments and river banks, which a stricter threshold removed. 44 % of the study area is masked |
+| Steep slopes | Slope > 5° from SRTM 1″, smoothed (Gaussian, σ = 2 px) before computing slope | Floodwater does not persist on slopes. 5° keeps embankments and river banks, which a stricter threshold removed. 44 % of the study area is masked |
 | No data | Pixels without a valid before or after value | Outside the radar swath |
 | **Settlements** | Cells where ≥ 15 % of cells within 100 m touch a building footprint (4.8 % of the area) | See 5.3 |
 | Minimum patch | Patches of fewer than 12 pixels (0.5 ha), 4-connected, removed; holes of the same size filled | Isolated specks are speckle or single changed fields |
@@ -171,7 +171,7 @@ Each reference is scored only:
 
 Pixels EMS did not map are therefore never counted as errors.
 
-**"Flood trace" excluded:** polygons labelled "Flood trace" (mud and debris left by receded water) are excluded from the reference flood. They mark where water had been, not water at image time. As a diagnostic, we report the share of false alarms that fall on flood-trace ground.
+**"Flood trace" excluded:** polygons labelled "Flood trace" (mud and debris left by receded water) are excluded from the reference flood. They mark where water had been, not water at image time. As a diagnostic, the share of false alarms that fall on flood-trace ground is reported.
 
 ### 7.3 Results (main method)
 
@@ -198,7 +198,7 @@ Pixels EMS did not map are therefore never counted as errors.
 | Small drop (1–4 dB) | 22 % | 22–39 % |
 | **No drop at all** (< 1 dB, often brighter) | **66 %** | **36–66 %** |
 
-The last group can't be recovered by any threshold. The most likely causes are:
+The last group cannot be recovered by any threshold. The most likely causes are:
 - flooded standing crops, where water and stems form corner reflectors and brighten the signal;
 - saturated ground that optical analysts mapped as flood.
 
@@ -218,11 +218,11 @@ The ground elevation comes from **FABDEM v1-2**: Copernicus GLO-30 with forests 
 
 ### 8.2 Why FLEXTH rather than FwDET
 
-We first implemented the widely used **FwDET** approach (Cohen et al. 2019): each flooded pixel takes the elevation of its single nearest edge pixel.
+The widely used **FwDET** approach was implemented first (Cohen et al. 2019): each flooded pixel takes the elevation of its single nearest edge pixel.
 
 **What went wrong:** on these radar flood maps it underestimated badly. The median depth over the 7 Sep flood was 0.06 m. On 12 Sep in the Larissa area, pixels that EMS put deeper than 2.4 m read about 0.4 m. The radar flood map is patchy, so many small flood patches each have an "edge" in a local low spot, which drags the water level down. The FwDET authors themselves note higher uncertainty for fragmented flood domains.
 
-**What we use instead:** **FLEXTH** (Betterle & Salamon 2024; EC Joint Research Centre). It is designed for satellite flood maps:
+**Method adopted:** **FLEXTH** (Betterle & Salamon 2024; EC Joint Research Centre). It is designed for satellite flood maps:
 - **Gap closing:** it first closes small gaps in the flood map, up to 0.1 km².
 - **Edge filtering:** it uses only informative edges, i.e. flood against dry, valid ground. It ignores edges against permanent water or masked areas, and edge pixels steeper than a gradient of 0.1.
 - **Weighted water level:** each flooded pixel's water level is the **inverse-distance-weighted mean of up to 200 edge pixels**, so a single unrepresentative edge has little influence.
@@ -263,8 +263,8 @@ Few verified depth reports exist for named places. They include:
 - about 4 m according to a resident quoted in the press;
 - "up to 4 m in many areas" (*Water* 16(7), 980, 2024).
 
-Within 1 km of Metamorfosi, our 7 Sep estimate gives a median of 0.4 m and a maximum of 2.5 m. EMS's 7 Sep depth there peaks at about 2 m. **Both terrain-based estimates underestimate village depths by metres.** Likely reasons:
-- the reports describe the peak, possibly before our 16:24 UTC image;
+Within 1 km of Metamorfosi, the 7 Sep estimate gives a median of 0.4 m and a maximum of 2.5 m. EMS's 7 Sep depth there peaks at about 2 m. **Both terrain-based estimates underestimate village depths by metres.** Likely reasons:
+- the reports describe the peak, possibly before the 16:24 UTC acquisition;
 - the 30 m DEM smooths out the low spots where water is deepest;
 - inside villages there are no radar-visible flood edges to set the water level from.
 
