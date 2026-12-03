@@ -1,0 +1,13 @@
+# Never copy credentials into an image
+**/.env
+config/.env
+# Data and outputs are mounted as volumes
+data/
+outputs/
+.git/
+*.egg-info/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+PLANNING.md
+PROJECT_NOTES.md

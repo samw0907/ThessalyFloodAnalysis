@@ -1,0 +1,179 @@
+# Storm Daniel floods, Thessaly, Greece, September 2023 — pipeline configuration
+study_area:
+  name: "Storm Daniel floods, Thessaly, Greece, September 2023"
+  # Union of Copernicus EMS EMSR692 AOI02-05 (Palamas, Larissa,
+  # Stefanovikio / Lake Karla, Karditsa)
+  processing_bbox: [21.74, 39.16, 22.93, 39.95]
+
+scenes:
+  collection: SENTINEL-1
+  product_type: IW_GRDH_1S
+  # Frames of a pass covering less than this share of the bbox are skipped
+  min_frame_coverage: 0.01
+
+# Each pair is one post-event Sentinel-1 pass and a same-track pre-event pass.
+# On every track the study area straddles two consecutive frames, so all
+# frames of a pass that intersect the bbox are downloaded and joined with
+# SNAP SliceAssembly before geocoding. Pairs are listed in processing order.
+pairs:
+- name: "20230907"
+  label: "7 Sep 2023 16:24 UTC (asc. 102)"
+  track: 102
+  direction: ASCENDING
+  pre: "2023-08-26"
+  post: "2023-09-07"
+  post_time: "2023-09-07T16:24"
+  validation:
+    # Derived from this same Sentinel-1 acquisition: a consistency check,
+    # not independent validation.
+    references:
+    - name: aoi01_monit02
+      product: EMSR692_AOI01_DEL_MONIT02_v4
+      label: "EMSR692 AOI01 MONIT02 (Sentinel-1, 7 Sep 16:25)"
+      image_time: "2023-09-07T16:25"
+      independent: false
+
+- name: "20230912"
+  label: "12 Sep 2023 16:32 UTC (asc. 175)"
+  track: 175
+  direction: ASCENDING
+  pre: "2023-08-31"
+  post: "2023-09-12"
+  post_time: "2023-09-12T16:32"
+  validation:
+    references:
+    - name: aoi02_monit01
+      product: EMSR692_AOI02_DEL_MONIT01_v3
+      label: "EMSR692 AOI02 Palamas MONIT01 (SPOT-6/7, 12 Sep 08:54)"
+      image_time: "2023-09-12T08:54"
+      independent: true
+    - name: aoi03_monit01
+      product: EMSR692_AOI03_DEL_MONIT01_v3
+      label: "EMSR692 AOI03 Larissa MONIT01 (SPOT-6/7, 12 Sep 08:53)"
+      image_time: "2023-09-12T08:53"
+      independent: true
+    - name: aoi04_monit01
+      product: EMSR692_AOI04_DEL_MONIT01_v3
+      label: "EMSR692 AOI04 Stefanovikio MONIT01 (SPOT-6/7, 12 Sep 08:53)"
+      image_time: "2023-09-12T08:53"
+      independent: true
+    - name: aoi05_monit02
+      product: EMSR692_AOI05_DEL_MONIT02_v3
+      label: "EMSR692 AOI05 Karditsa MONIT02 (SPOT-6/7, 12 Sep 08:54)"
+      image_time: "2023-09-12T08:54"
+      independent: true
+
+- name: "20230919"
+  label: "19 Sep 2023 16:24 UTC (asc. 102)"
+  track: 102
+  direction: ASCENDING
+  pre: "2023-08-26"
+  post: "2023-09-19"
+  post_time: "2023-09-19T16:24"
+  validation:
+    references:
+    - name: aoi02_monit05
+      product: EMSR692_AOI02_DEL_MONIT05_v2
+      label: "EMSR692 AOI02 Palamas MONIT05 (WorldView-2, 19 Sep 09:34)"
+      image_time: "2023-09-19T09:34"
+      independent: true
+    - name: aoi03_monit05
+      product: EMSR692_AOI03_DEL_MONIT05_v2
+      label: "EMSR692 AOI03 Larissa MONIT05 (WorldView-2, 19 Sep 09:30)"
+      image_time: "2023-09-19T09:30"
+      independent: true
+    - name: aoi04_monit04
+      product: EMSR692_AOI04_DEL_MONIT04_v2
+      label: "EMSR692 AOI04 Stefanovikio MONIT04 (WorldView-2, 19 Sep 09:33)"
+      image_time: "2023-09-19T09:33"
+      independent: true
+
+- name: "20230906"
+  label: "6 Sep 2023 04:39 UTC (desc. 80)"
+  track: 80
+  direction: DESCENDING
+  pre: "2023-08-25"
+  post: "2023-09-06"
+  post_time: "2023-09-06T04:39"
+  validation:
+    # Derived from this same Sentinel-1 acquisition: a consistency check,
+    # not independent validation.
+    references:
+    - name: aoi01_monit01
+      product: EMSR692_AOI01_DEL_MONIT01_v3
+      label: "EMSR692 AOI01 MONIT01 (Sentinel-1, 6 Sep 04:39)"
+      image_time: "2023-09-06T04:39"
+      independent: false
+
+- name: "20230918"
+  label: "18 Sep 2023 04:39 UTC (desc. 80)"
+  track: 80
+  direction: DESCENDING
+  pre: "2023-08-25"
+  post: "2023-09-18"
+  post_time: "2023-09-18T04:39"
+  validation:
+    references:
+    - name: aoi05_monit05
+      product: EMSR692_AOI05_DEL_MONIT05_v2
+      label: "EMSR692 AOI05 Karditsa MONIT05 (WorldView-2, 18 Sep 10:08)"
+      image_time: "2023-09-18T10:08"
+      independent: true
+
+processing:
+  crs: 32634
+  spacing: 20
+  polarizations: [VV, VH]
+  dem: SRTM 1Sec HGT
+  # Geocode only the processing bbox (plus a small buffer), not the full frames
+  subset_to_bbox: true
+  # SNAP's geoRegion subset returns an all-zero product for this track; geocode
+  # the full frames instead (the analysis grid crops them when resampling)
+  no_subset_tracks: [175]
+
+change_detection:
+  mode: directional_decrease
+
+permanent_water:
+  jrc_occurrence_threshold: 75
+
+terrain:
+  srtm_dir: ~/.snap/auxdata/dem/SRTM 1Sec HGT
+  slope_threshold_deg: 5.0
+  slope_mask: data/external/slope_mask.tif
+
+depth:
+  primary_dem: fabdem
+  dem_dirs:
+    fabdem: data/external/dem/fabdem
+    glo30: data/external/dem/glo30
+  smooth_px: 5
+
+buildings:
+  dir: data/external/buildings/microsoft
+  cache: data/vectors/buildings_microsoft.gpkg
+  # Settlement mask: SAR flood detections are not trusted in dense built-up
+  # areas (bright double-bounce returns inflate the UN-SPIDER dB ratio).
+  # A cell is 'settlement' if at least min_share of the cells within radius_m
+  # touch a building footprint.
+  settlement_radius_m: 100
+  settlement_min_share: 0.15
+  settlement_mask: data/external/settlement_mask.tif
+
+ems:
+  activation: EMSR692
+  api: https://rapidmapping.emergency.copernicus.eu/backend/dashboard-api/public-activations/?code=EMSR692
+  dir: data/external/ems
+
+aws:
+  bucket: sam-sar-flooding
+  prefix: thessaly-flood-2023
+  region: eu-north-1
+
+paths:
+  raw_scenes: data/raw
+  rtc_output: data/rtc
+  analysis: data/analysis
+  external: data/external
+  jrc_water: data/external/jrc_water_thessaly.tif
+  snap_aux: ~/.snap/auxdata

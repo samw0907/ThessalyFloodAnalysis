@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install flake8
+        run: pip install flake8
+      - name: Lint
+        run: flake8 src/ scripts/ tests/
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Install package
+        run: pip install -e . --no-deps
+      - name: Run unit tests
+        run: pytest tests/unit/ -v
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        run: docker compose build thessaly
+      - name: Smoke test
+        run: |
+          docker compose run --rm --no-deps thessaly python -c "
+          from src.utils.config import load_config, get_passes
+          from src.pipeline.download import select_frames
+          from src.pipeline.change import run_pair_change_detection
+          from src.pipeline.validate import run_pair_validation
+          from src.pipeline.depth import estimate_depth
+          from src.pipeline.exposure import depth_band
+          cfg = load_config('config/pipeline_config.yaml')
+          assert len(cfg['study_area']['processing_bbox']) == 4
+          print(len(cfg['pairs']), 'pairs,', len(get_passes(cfg)), 'passes')
+          print('all imports and config OK')
+          "
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [lint, unit-tests]
+    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    env:
+      HAS_AWS: ${{ secrets.AWS_ACCESS_KEY_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when AWS secrets are not configured
+        if: env.HAS_AWS != 'true'
+        run: echo "AWS secrets not set; skipping S3 sync."
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: env.HAS_AWS == 'true'
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-north-1
+      - name: Sync figures to S3
+        if: env.HAS_AWS == 'true' && hashFiles('outputs/figures/*.png') != ''
+        run: |
+          aws s3 sync outputs/figures/ \
+            s3://sam-sar-flooding/thessaly-flood-2023/figures/ --delete

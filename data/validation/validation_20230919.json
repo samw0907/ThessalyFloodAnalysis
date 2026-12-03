@@ -1,0 +1,387 @@
+{
+  "pair": "20230919",
+  "label": "19 Sep 2023 16:24 UTC (asc. 102)",
+  "pre": "2023-08-26",
+  "post": "2023-09-19",
+  "post_time": "2023-09-19T16:24",
+  "track": 102,
+  "references_independent": true,
+  "note": null,
+  "references": {
+    "aoi02_monit05": {
+      "label": "EMSR692 AOI02 Palamas MONIT05 (WorldView-2, 19 Sep 09:34)",
+      "image_time": "2023-09-19T09:34",
+      "independent": true,
+      "product": "EMSR692_AOI02_DEL_MONIT05_v2",
+      "reference_polygon_area_ha": 1843.7,
+      "not_analysed_fraction_of_aoi": 0.0863,
+      "scored_area_ha": 131639.4,
+      "sar_coverage_of_scored_aoi": 1.0
+    },
+    "aoi03_monit05": {
+      "label": "EMSR692 AOI03 Larissa MONIT05 (WorldView-2, 19 Sep 09:30)",
+      "image_time": "2023-09-19T09:30",
+      "independent": true,
+      "product": "EMSR692_AOI03_DEL_MONIT05_v2",
+      "reference_polygon_area_ha": 3525.4,
+      "not_analysed_fraction_of_aoi": 0.1117,
+      "scored_area_ha": 49276.2,
+      "sar_coverage_of_scored_aoi": 1.0
+    },
+    "aoi04_monit04": {
+      "label": "EMSR692 AOI04 Stefanovikio MONIT04 (WorldView-2, 19 Sep 09:33)",
+      "image_time": "2023-09-19T09:33",
+      "independent": true,
+      "product": "EMSR692_AOI04_DEL_MONIT04_v2",
+      "reference_polygon_area_ha": 8412.2,
+      "not_analysed_fraction_of_aoi": 0.0011,
+      "scored_area_ha": 46650.7,
+      "sar_coverage_of_scored_aoi": 0.9548
+    }
+  },
+  "otsu": {
+    "threshold_db": 7.646,
+    "pooled": {
+      "iou": 0.464,
+      "precision": 0.645,
+      "recall": 0.623,
+      "f1": 0.634,
+      "tp": 214467,
+      "fp": 117849,
+      "fn": 129838,
+      "tn": 5227004,
+      "detected_area_ha": 13292.6,
+      "reference_area_ha": 13772.2
+    },
+    "per_reference": {
+      "aoi02_monit05": {
+        "iou": 0.475,
+        "precision": 0.628,
+        "recall": 0.661,
+        "f1": 0.644,
+        "tp": 30431,
+        "fp": 18042,
+        "fn": 15628,
+        "tn": 3226884,
+        "detected_area_ha": 1938.9,
+        "reference_area_ha": 1842.4
+      },
+      "aoi03_monit05": {
+        "iou": 0.283,
+        "precision": 0.792,
+        "recall": 0.306,
+        "f1": 0.441,
+        "tp": 26942,
+        "fp": 7060,
+        "fn": 61166,
+        "tn": 1136737,
+        "detected_area_ha": 1360.1,
+        "reference_area_ha": 3524.3
+      },
+      "aoi04_monit04": {
+        "iou": 0.519,
+        "precision": 0.629,
+        "recall": 0.748,
+        "f1": 0.683,
+        "tp": 157094,
+        "fp": 92747,
+        "fn": 53044,
+        "tn": 863383,
+        "detected_area_ha": 9993.6,
+        "reference_area_ha": 8405.5
+      }
+    },
+    "false_positives_on_flood_trace": {
+      "aoi02_monit05": {
+        "false_positive_ha": 721.7,
+        "on_flood_trace_ha": 526.6,
+        "share": 0.73
+      },
+      "aoi03_monit05": {
+        "false_positive_ha": 282.4,
+        "on_flood_trace_ha": 86.0,
+        "share": 0.304
+      },
+      "aoi04_monit04": {
+        "false_positive_ha": 3709.9,
+        "on_flood_trace_ha": 435.4,
+        "share": 0.117
+      }
+    }
+  },
+  "calibrated_best_case": {
+    "threshold_db": 6.5,
+    "pooled": {
+      "iou": 0.472,
+      "precision": 0.613,
+      "recall": 0.673,
+      "f1": 0.641,
+      "tp": 231632,
+      "fp": 146412,
+      "fn": 112673,
+      "tn": 5198441,
+      "detected_area_ha": 15121.8,
+      "reference_area_ha": 13772.2
+    },
+    "per_reference": {
+      "aoi02_monit05": {
+        "iou": 0.412,
+        "precision": 0.501,
+        "recall": 0.7,
+        "f1": 0.584,
+        "tp": 32256,
+        "fp": 32149,
+        "fn": 13803,
+        "tn": 3212777,
+        "detected_area_ha": 2576.2,
+        "reference_area_ha": 1842.4
+      },
+      "aoi03_monit05": {
+        "iou": 0.299,
+        "precision": 0.724,
+        "recall": 0.338,
+        "f1": 0.46,
+        "tp": 29738,
+        "fp": 11315,
+        "fn": 58370,
+        "tn": 1132482,
+        "detected_area_ha": 1642.1,
+        "reference_area_ha": 3524.3
+      },
+      "aoi04_monit04": {
+        "iou": 0.542,
+        "precision": 0.622,
+        "recall": 0.807,
+        "f1": 0.703,
+        "tp": 169638,
+        "fp": 102948,
+        "fn": 40500,
+        "tn": 853182,
+        "detected_area_ha": 10903.4,
+        "reference_area_ha": 8405.5
+      }
+    }
+  },
+  "threshold_sweep": [
+    {
+      "threshold_db": 0.5,
+      "iou": 0.132,
+      "precision": 0.134,
+      "recall": 0.882,
+      "detected_area_ha": 90595.6
+    },
+    {
+      "threshold_db": 1.0,
+      "iou": 0.162,
+      "precision": 0.166,
+      "recall": 0.865,
+      "detected_area_ha": 71786.7
+    },
+    {
+      "threshold_db": 1.5,
+      "iou": 0.202,
+      "precision": 0.209,
+      "recall": 0.848,
+      "detected_area_ha": 55798.9
+    },
+    {
+      "threshold_db": 2.0,
+      "iou": 0.25,
+      "precision": 0.264,
+      "recall": 0.831,
+      "detected_area_ha": 43424.5
+    },
+    {
+      "threshold_db": 2.5,
+      "iou": 0.301,
+      "precision": 0.323,
+      "recall": 0.814,
+      "detected_area_ha": 34668.7
+    },
+    {
+      "threshold_db": 3.0,
+      "iou": 0.347,
+      "precision": 0.381,
+      "recall": 0.798,
+      "detected_area_ha": 28844.5
+    },
+    {
+      "threshold_db": 3.5,
+      "iou": 0.384,
+      "precision": 0.43,
+      "recall": 0.782,
+      "detected_area_ha": 25012.5
+    },
+    {
+      "threshold_db": 4.0,
+      "iou": 0.414,
+      "precision": 0.475,
+      "recall": 0.765,
+      "detected_area_ha": 22171.7
+    },
+    {
+      "threshold_db": 4.5,
+      "iou": 0.436,
+      "precision": 0.512,
+      "recall": 0.747,
+      "detected_area_ha": 20101.9
+    },
+    {
+      "threshold_db": 5.0,
+      "iou": 0.452,
+      "precision": 0.543,
+      "recall": 0.729,
+      "detected_area_ha": 18497.1
+    },
+    {
+      "threshold_db": 5.5,
+      "iou": 0.463,
+      "precision": 0.57,
+      "recall": 0.711,
+      "detected_area_ha": 17191.5
+    },
+    {
+      "threshold_db": 6.0,
+      "iou": 0.47,
+      "precision": 0.593,
+      "recall": 0.692,
+      "detected_area_ha": 16072.4
+    },
+    {
+      "threshold_db": 6.5,
+      "iou": 0.472,
+      "precision": 0.613,
+      "recall": 0.673,
+      "detected_area_ha": 15121.8
+    },
+    {
+      "threshold_db": 7.0,
+      "iou": 0.471,
+      "precision": 0.629,
+      "recall": 0.652,
+      "detected_area_ha": 14287.8
+    },
+    {
+      "threshold_db": 7.5,
+      "iou": 0.466,
+      "precision": 0.642,
+      "recall": 0.63,
+      "detected_area_ha": 13515.7
+    },
+    {
+      "threshold_db": 8.0,
+      "iou": 0.459,
+      "precision": 0.653,
+      "recall": 0.607,
+      "detected_area_ha": 12799.8
+    },
+    {
+      "threshold_db": 8.5,
+      "iou": 0.45,
+      "precision": 0.663,
+      "recall": 0.584,
+      "detected_area_ha": 12126.7
+    },
+    {
+      "threshold_db": 9.0,
+      "iou": 0.44,
+      "precision": 0.672,
+      "recall": 0.561,
+      "detected_area_ha": 11495.7
+    },
+    {
+      "threshold_db": 9.5,
+      "iou": 0.428,
+      "precision": 0.678,
+      "recall": 0.537,
+      "detected_area_ha": 10902.2
+    },
+    {
+      "threshold_db": 10.0,
+      "iou": 0.415,
+      "precision": 0.683,
+      "recall": 0.514,
+      "detected_area_ha": 10354.7
+    },
+    {
+      "threshold_db": 10.5,
+      "iou": 0.402,
+      "precision": 0.689,
+      "recall": 0.492,
+      "detected_area_ha": 9827.2
+    },
+    {
+      "threshold_db": 11.0,
+      "iou": 0.389,
+      "precision": 0.694,
+      "recall": 0.469,
+      "detected_area_ha": 9313.4
+    },
+    {
+      "threshold_db": 11.5,
+      "iou": 0.376,
+      "precision": 0.699,
+      "recall": 0.449,
+      "detected_area_ha": 8836.7
+    },
+    {
+      "threshold_db": 12.0,
+      "iou": 0.363,
+      "precision": 0.703,
+      "recall": 0.429,
+      "detected_area_ha": 8394.6
+    },
+    {
+      "threshold_db": 12.5,
+      "iou": 0.349,
+      "precision": 0.706,
+      "recall": 0.408,
+      "detected_area_ha": 7955.4
+    },
+    {
+      "threshold_db": 13.0,
+      "iou": 0.335,
+      "precision": 0.711,
+      "recall": 0.388,
+      "detected_area_ha": 7525.2
+    },
+    {
+      "threshold_db": 13.5,
+      "iou": 0.321,
+      "precision": 0.713,
+      "recall": 0.369,
+      "detected_area_ha": 7121.4
+    },
+    {
+      "threshold_db": 14.0,
+      "iou": 0.308,
+      "precision": 0.715,
+      "recall": 0.351,
+      "detected_area_ha": 6760.2
+    },
+    {
+      "threshold_db": 14.5,
+      "iou": 0.293,
+      "precision": 0.716,
+      "recall": 0.331,
+      "detected_area_ha": 6373.1
+    },
+    {
+      "threshold_db": 15.0,
+      "iou": 0.281,
+      "precision": 0.72,
+      "recall": 0.315,
+      "detected_area_ha": 6023.6
+    }
+  ],
+  "signal_separation": {
+    "mean_dvv_inside_db": -7.25,
+    "std_dvv_inside_db": 6.34,
+    "mean_dvv_outside_db": 0.79,
+    "std_dvv_outside_db": 3.2
+  },
+  "flooded_ha_full_bbox": {
+    "otsu": 14405.8,
+    "calibrated": 16937.0
+  }
+}

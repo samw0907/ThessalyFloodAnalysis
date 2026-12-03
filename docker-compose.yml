@@ -1,0 +1,9 @@
+services:
+  thessaly:
+    build: .
+    env_file:
+      - path: config/.env
+        required: false
+    volumes:
+      - ./data:/app/data
+      - ./outputs:/app/outputs

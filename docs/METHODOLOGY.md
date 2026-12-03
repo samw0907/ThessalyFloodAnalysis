@@ -1,0 +1,358 @@
+# Methodology
+
+This document describes the full workflow behind the results in the [README](../README.md): the data, every processing step, each parameter and the reason for it, validation, and known limitations. All parameters live in [`config/pipeline_config.yaml`](../config/pipeline_config.yaml).
+
+1. [Study area and event](#1-study-area-and-event)
+2. [Sentinel-1 image pairs](#2-sentinel-1-image-pairs)
+3. [Pre-processing](#3-pre-processing)
+4. [Common analysis grid](#4-common-analysis-grid)
+5. [Flood extent: main method](#5-flood-extent-main-method)
+6. [Alternative methods compared](#6-alternative-methods-compared)
+7. [Validation](#7-validation)
+8. [Flood depth](#8-flood-depth)
+9. [Building exposure](#9-building-exposure)
+10. [Extent time series and maximum extent](#10-extent-time-series-and-maximum-extent)
+11. [Limitations](#11-limitations)
+12. [Data sources](#data-sources)
+13. [References](#references)
+
+---
+
+## 1. Study area and event
+
+Storm Daniel produced extreme rainfall over central Greece on 4–7 September 2023. Rivers in the Pineios basin overflowed across the Thessaly plain, and some areas stayed under water for weeks. The Copernicus Emergency Management Service (EMS) activated Rapid Mapping on 5 September (activation **EMSR692**) and mapped the flood repeatedly from optical and radar imagery.
+
+**Study area:**
+- **Extent:** 21.74–22.93 °E, 39.16–39.95 °N. This is the union of EMS areas of interest AOI02 Palamas, AOI03 Larissa, AOI04 Stefanovikio and AOI05 Karditsa: the four areas with same-day, independent optical references.
+- **Content:** most of the flooded plain, plus the surrounding hills and mountains. The steep ground is masked out (Section 5).
+
+## 2. Sentinel-1 image pairs
+
+Each flood date is analysed as a **pair**: the flood-date Sentinel-1 image and a "before" image from the **same relative orbit (track)**.
+- **Why the same track:** images from the same track view the ground with the same geometry (incidence angle and look direction), so differences between them come from changes on the ground.
+- **Never mixed:** images from different tracks are never combined within a pair.
+
+| Pair | Flood image (UTC) | Before image | Track | Direction |
+|---|---|---|---|---|
+| 6 Sep | 2023-09-06 04:39 | 2023-08-25 | 80 | descending |
+| **7 Sep** (peak) | 2023-09-07 16:24 | 2023-08-26 | 102 | ascending |
+| **12 Sep** | 2023-09-12 16:32 | 2023-08-31 | 175 | ascending |
+| 18 Sep | 2023-09-18 04:39 | 2023-08-25 | 80 | descending |
+| 19 Sep | 2023-09-19 16:24 | 2023-08-26 | 102 | ascending |
+
+All images are Sentinel-1A IW GRD (high resolution, VV+VH), downloaded from the Copernicus Data Space Ecosystem (`scripts/run_processing.py`).
+
+**Frames and slice assembly.**
+- **What a frame is:** Sentinel-1 records a continuous strip along its orbit, and ESA distributes it in consecutive "frames" of about 25 seconds.
+- **The problem:** on every track used here, the frame boundary crosses the study area, so a single frame would miss 40–60 % of it.
+- **The fix:** we download every frame of the pass that intersects the area (always two consecutive frames of the same datatake: same satellite, orbit and minute) and join them with SNAP's Slice Assembly before processing.
+- **Why it's safe:** this reconstructs the original strip. It is not a mosaic of different acquisitions.
+- **Check before use:** catalogue coverage of the study area is checked for every pass before downloading (`scripts/check_scenes.py`): 89–98 % per pass.
+
+## 3. Pre-processing
+
+Each pass is processed in ESA SNAP via pyroSAR (`src/pipeline/process.py`):
+1. GRD border-noise removal and thermal-noise removal.
+2. Slice assembly (joining the frames).
+3. Precise orbit file.
+4. Radiometric calibration, then **terrain flattening** to γ⁰ (gamma-nought). This removes the brightness effect of slopes facing towards or away from the sensor.
+5. Range-Doppler terrain correction on the SRTM 1-arc-second DEM, at **20 m** pixel spacing, in **UTM zone 34N (EPSG:32634)**.
+6. Conversion to **dB**. No speckle filter at this stage.
+
+**Cropping:** passes are cropped to the study area inside SNAP, except **track 175**. For that track SNAP's geographic subset returned an all-zero product; processing the full frames works, and the common grid (Section 4) does the cropping instead. As a safeguard, the runner checks every output for missing or all-zero data and reports failures (`output_problems` in `process.py`).
+
+## 4. Common analysis grid
+
+Outputs for different dates start at slightly different map positions, often tens of metres apart. Subtracting two rasters pixel by pixel when their grids don't line up creates false change along every edge.
+
+So every raster in the analysis is **resampled by map coordinates onto one grid** (`src/pipeline/grid.py`):
+- **Extent:** the study area in UTM 34N, with edges snapped to multiples of 20 m: x 563,200–666,760 m, y 4,334,780–4,424,000 m, giving 5178 × 4461 pixels.
+- **Rasters included:** backscatter, masks, DEM and depth.
+- **Resampling:** bilinear for continuous data (backscatter, DEM); nearest neighbour for categories and masks.
+
+## 5. Flood extent: main method
+
+**Method name in the code:** `unspider_vv_settle` (`src/pipeline/methods.py`).
+
+### 5.1 The UN-SPIDER change rule
+
+This follows the UN-SPIDER Recommended Practice for flood mapping with Sentinel-1:
+1. **Smooth:** take a circular mean of radius 50 m (about 2.5 pixels) of the before and after VV images (dB), to reduce speckle.
+2. **Divide:** after ÷ before.
+3. **Threshold:** flag pixels where the ratio is **> 1.25**.
+
+**What the ratio means:** land backscatter is negative in dB. A ratio above 1.25 means the after value is at least 25 % more negative, i.e. clearly darker, which is what calm water does.
+
+**Where the 1.25 comes from:** UN-SPIDER states it was chosen "through trial and error" and may be adjusted. We use it unchanged, which makes this a fully **blind** method: no local reference data is used.
+
+**Bright pixels:** pixels whose smoothed before value is 0 dB or brighter are not classified. For them a ratio above 1.25 would mean the pixel got brighter.
+
+**VV, not VH:** VV is used because it scored better than VH with this rule on most dates (Section 6).
+
+### 5.2 Masks and clean-up
+
+| Step | Rule | Why |
+|---|---|---|
+| Permanent water | JRC Global Surface Water occurrence ≥ 75 % (1984–2021) | Rivers and lakes are water before and after; they are not flood |
+| Steep slopes | Slope > 5° from SRTM 1″, smoothed (Gaussian, σ = 2 px) before computing slope | Floods don't sit on slopes. 5° keeps embankments and river banks, which a stricter threshold removed. 44 % of the study area is masked |
+| No data | Pixels without a valid before or after value | Outside the radar swath |
+| **Settlements** | Cells where ≥ 15 % of cells within 100 m touch a building footprint (4.8 % of the area) | See 5.3 |
+| Minimum patch | Patches of fewer than 12 pixels (0.5 ha), 4-connected, removed; holes of the same size filled | Isolated specks are speckle or single changed fields |
+
+### 5.3 Why settlements are masked
+
+Towns appear very bright to radar: building walls and the ground form corner reflectors, with values close to 0 dB. Because the UN-SPIDER rule divides **dB values**, small changes in such bright pixels produce large ratios. In Larissa city, for example, a typical building pixel went from −3.4 dB to −5.0 dB (ratio 1.47), which passes the 1.25 test even though the city centre was not deeply flooded.
+
+**Scale of the problem:**
+- Without the mask, about 1,050 ha of "flood" was detected inside settlements on both 7 and 12 September.
+- Most of the 12 Sep "flooded buildings" were in Larissa city.
+
+**Effect of masking:**
+- It removes these false detections.
+- It changes the pooled validation scores only slightly (+0.003 IoU on 12 Sep), because the EMS areas are mostly rural.
+- Flooding in towns is instead **inferred from terrain** in the depth step (Section 8.3) and reported separately.
+
+The as-published rule (`unspider_vv`) is kept in the method comparison for transparency (Figure 6).
+
+## 6. Alternative methods compared
+
+There is no single standard method for SAR flood mapping; operational services use a handful of established approaches. All the methods below share the same images, masks (except GFM), minimum patch and validation, so differences come from the classification rule alone.
+
+| Method | Type | Rule |
+|---|---|---|
+| UN-SPIDER VV / VH | blind, change | after ÷ before (dB) > 1.25, smoothed 50 m |
+| **UN-SPIDER VV, settlements masked** | blind, change | as above, plus the settlement mask (main method) |
+| Otsu on change | blind, change | Otsu (1979) threshold on the decrease metric √(min(ΔVV,0)² + min(ΔVH,0)²), computed over the whole study area |
+| Otsu on the after image (VV / VH) | blind, single image | water = darker than the Otsu threshold of the flood-date image |
+| Copernicus GFM | operational service | ensemble of three algorithms (TU Wien, LIST, DLR); a pixel is flooded if at least 2 of 3 agree. Downloaded from the EODC STAC catalogue (GFM v3.1.0 archive) and scored as delivered, with its own masks |
+| Calibrated | best case, *not* blind | threshold on the decrease metric chosen to maximise IoU against the EMS maps (sweep 0.5–15 dB). A ceiling for that metric, not a usable method |
+
+**Pooled IoU against EMS:**
+
+| Method | 12 Sep | 19 Sep | 18 Sep | 7 Sep\* | 6 Sep\* |
+|---|---|---|---|---|---|
+| **UN-SPIDER VV, settlements masked** | **0.568** | 0.422 | 0.195 | 0.720 | 0.430 |
+| UN-SPIDER VV, as published | 0.565 | 0.419 | 0.184 | 0.716 | 0.428 |
+| UN-SPIDER VH | 0.492 | 0.404 | 0.162 | 0.688 | 0.307 |
+| Otsu on change (VV+VH) | 0.475 | 0.464 | 0.192 | 0.738 | 0.495 |
+| Otsu on after image (VV) | 0.298 | 0.172 | 0.032 | 0.791 | 0.224 |
+| Otsu on after image (VH) | 0.308 | 0.165 | 0.068 | 0.746 | 0.391 |
+| Copernicus GFM | 0.476 | **0.540** | 0.103 | **0.832** | 0.227 |
+| Calibrated (best case) | 0.566 | 0.472 | 0.224 | 0.774 | 0.499 |
+
+\* 6 and 7 Sep are scored against EMS maps made from the same Sentinel-1 images, so those columns show agreement between methods, not accuracy.
+
+What the comparison shows:
+- **Single-image thresholding fails except at the peak.** Otsu's method needs two histogram peaks: water and land. Once the flood recedes, water is a small share of the image, so the threshold splits dry land instead. Precision is 3–36 % on 12, 18 and 19 Sep. Adding a before image (change detection) removes this failure.
+- **The fixed UN-SPIDER rule matches the calibrated ceiling on 12 Sep,** without using any reference data.
+- **GFM is very conservative.** Its precision is 0.71–0.98, but it detects only 11–23 % of the reference flood on 6 and 18 Sep.
+- **No method wins on every date,** and every method scores poorly on 18 Sep. Inside the reference flood, VV decreased by only 2.4 dB on average that day, against about 7 dB on 19 Sep. The water had largely drained, or the surface was rough or vegetated.
+
+## 7. Validation
+
+### 7.1 References
+
+| Pair | EMS product(s) | Source image | Independent? |
+|---|---|---|---|
+| 12 Sep | AOI02 MONIT01, AOI03 MONIT01, AOI04 MONIT01, AOI05 MONIT02 | SPOT-6/7, 12 Sep ~08:54 | yes (~7.5 h earlier) |
+| 19 Sep | AOI02 MONIT05, AOI03 MONIT05, AOI04 MONIT04 | WorldView-2, 19 Sep ~09:30 | yes (~7 h earlier) |
+| 18 Sep | AOI05 MONIT05 | WorldView-2, 18 Sep 10:08 | yes (~5.5 h later) |
+| 7 Sep | AOI01 MONIT02 | Sentinel-1, 7 Sep 16:25 | **no**: same image |
+| 6 Sep | AOI01 MONIT01 | Sentinel-1, 6 Sep 04:39 | **no**: same image |
+
+Matching acquisition times matters: floods recede within hours to days, and a reference from a different day mostly measures the change between the two dates.
+
+### 7.2 Scoring domain
+
+Each reference is scored only:
+- inside its **area of interest**;
+- outside image-footprint polygons marked **"Not Analysed"** (clouds or no data);
+- where **Sentinel-1 has valid data** on that date.
+
+Pixels EMS did not map are therefore never counted as errors.
+
+**"Flood trace" excluded:** polygons labelled "Flood trace" (mud and debris left by receded water) are excluded from the reference flood. They mark where water had been, not water at image time. As a diagnostic, we report the share of false alarms that fall on flood-trace ground.
+
+### 7.3 Results (main method)
+
+| Pair | Reference | IoU | Precision | Recall |
+|---|---|---|---|---|
+| 12 Sep | AOI02 Palamas | 0.565 | 0.783 | 0.670 |
+| 12 Sep | AOI03 Larissa | 0.574 | 0.901 | 0.613 |
+| 12 Sep | AOI04 Stefanovikio† | 0.757 | 0.896 | 0.830 |
+| 12 Sep | AOI05 Karditsa | 0.495 | 0.868 | 0.535 |
+| **12 Sep** | **pooled** | **0.568** | **0.852** | **0.630** |
+| 19 Sep | AOI02 Palamas | 0.224 | 0.235 | 0.837 |
+| 19 Sep | AOI03 Larissa | 0.346 | 0.739 | 0.394 |
+| 19 Sep | AOI04 Stefanovikio | 0.549 | 0.601 | 0.863 |
+| 19 Sep | pooled | 0.422 | 0.496 | 0.739 |
+| 18 Sep | AOI05 Karditsa | 0.195 | 0.270 | 0.411 |
+
+† Only 27 % of AOI04 was imaged by Sentinel-1 track 175 on 12 Sep.
+
+**Understanding the misses (12 Sep).** The backscatter change was measured as the VV+VH decrease, for reference flood pixels the main method missed:
+
+| Share of missed pixels | Palamas | All four areas |
+|---|---|---|
+| Clear but smaller drop (4–8 dB) | 10 % | 10–22 % |
+| Small drop (1–4 dB) | 22 % | 22–39 % |
+| **No drop at all** (< 1 dB, often brighter) | **66 %** | **36–66 %** |
+
+The last group can't be recovered by any threshold. The most likely causes are:
+- flooded standing crops, where water and stems form corner reflectors and brighten the signal;
+- saturated ground that optical analysts mapped as flood.
+
+Detection in built-up areas is lower than elsewhere: 20–29 % of the reference flood found, against 55–84 % elsewhere. The permanent-water and slope masks account for at most 8 % of the misses in any area (AOI04, where the edge of the plain meets steep ground).
+
+**Understanding the false alarms.** In three of the four 12 Sep areas, 58–65 % of false alarms fall on EMS "flood trace" ground: places that had been flooded and were drying out. On 19 Sep in Palamas the share is 63 %, which explains much of that area's low precision.
+
+## 8. Flood depth
+
+### 8.1 Principle
+
+SAR measures where water is, not how deep it is. Depth is estimated from terrain:
+1. At the flood edge the water surface meets the ground, so the ground elevation along the edge gives the water level.
+2. Inside the flood, depth = water level − ground elevation.
+
+The ground elevation comes from **FABDEM v1-2**: Copernicus GLO-30 with forests and buildings removed, 1 arc-second. Removing buildings matters, because with roofs left in, villages would appear as hills. FABDEM is resampled bilinearly onto the analysis grid. Copernicus EMS also used FABDEM for its EMSR692 depth products.
+
+### 8.2 Why FLEXTH rather than FwDET
+
+We first implemented the widely used **FwDET** approach (Cohen et al. 2019): each flooded pixel takes the elevation of its single nearest edge pixel.
+
+**What went wrong:** on these radar flood maps it underestimated badly. The median depth over the 7 Sep flood was 0.06 m. On 12 Sep in the Larissa area, pixels that EMS put deeper than 2.4 m read about 0.4 m. The radar flood map is patchy, so many small flood patches each have an "edge" in a local low spot, which drags the water level down. The FwDET authors themselves note higher uncertainty for fragmented flood domains.
+
+**What we use instead:** **FLEXTH** (Betterle & Salamon 2024; EC Joint Research Centre). It is designed for satellite flood maps:
+- **Gap closing:** it first closes small gaps in the flood map, up to 0.1 km².
+- **Edge filtering:** it uses only informative edges, i.e. flood against dry, valid ground. It ignores edges against permanent water or masked areas, and edge pixels steeper than a gradient of 0.1.
+- **Weighted water level:** each flooded pixel's water level is the **inverse-distance-weighted mean of up to 200 edge pixels**, so a single unrepresentative edge has little influence.
+- **Small patches:** where a flood patch has fewer than 10 valid edge pixels, its water level is the 98th percentile of ground elevation inside it.
+
+The FLEXTH script (v1.3, EUPL 1.2) is run **unmodified with its default parameters**, which are designed for 20 m flood maps (`src/pipeline/flexth.py`).
+
+**Comparison with EMS depth, 12 Sep.** Here **bias** is the average difference from EMS and **r** is the correlation between the two depth patterns (1 = identical). Both methods were run on the same flood map, with the EMS 0.15 m floor applied (`scripts/compare_depth.py`):
+
+| EMS area | FLEXTH bias | FLEXTH r | FwDET bias | FwDET r |
+|---|---|---|---|---|
+| AOI02 Palamas | +0.07 m | 0.62 | −0.41 m | 0.47 |
+| AOI03 Larissa | −0.40 m | 0.71 | −1.02 m | 0.43 |
+| AOI04 Stefanovikio | −0.21 m | 0.63 | −0.61 m | 0.31 |
+| AOI05 Karditsa | +0.19 m | 0.36 | 0.00 m | 0.21 |
+
+EMS depth is itself a DEM-based model drawn on its own flood outline, not measured depth. The comparison shows consistency between two independent modelling attempts, not accuracy.
+
+### 8.3 Water in built-up areas (flood expansion)
+
+Radar cannot see floodwater between buildings, and dense settlements are masked from detection (Section 5.3). FLEXTH can spread water from a mapped flood into a "no-data" (exclusion) mask, wherever:
+- the ground there is lower than the nearby water level, and
+- it is within a distance limit that grows with the size of the flood (10 km maximum).
+
+**The exclusion mask:** all 20 m cells within **40 m** of a building footprint, roughly a street plus a row of houses, excluding cells already mapped as flood. Water spread this way is labelled **inferred** and kept separate from **observed** (radar-detected) flood in every output.
+
+| Peak flood, 7 Sep | Area | Median depth | 90th percentile |
+|---|---|---|---|
+| Observed by radar | 65,324 ha | 0.58 m | 1.77 m |
+| Inferred in built-up areas | 7,672 ha | 0.33 m | 1.10 m |
+
+For 12 Sep: 29,406 ha observed (median 0.45 m) and 2,714 ha inferred (median 0.34 m).
+
+### 8.4 Plausibility check against reported depths
+
+Few verified depth reports exist for named places. They include:
+- Metamorfosi "under five metres of water for several days" (Swedish Institutes at Athens and Rome, *Opuscula* 17, 2024);
+- about 4 m according to a resident quoted in the press;
+- "up to 4 m in many areas" (*Water* 16(7), 980, 2024).
+
+Within 1 km of Metamorfosi, our 7 Sep estimate gives a median of 0.4 m and a maximum of 2.5 m. EMS's 7 Sep depth there peaks at about 2 m. **Both terrain-based estimates underestimate village depths by metres.** Likely reasons:
+- the reports describe the peak, possibly before our 16:24 UTC image;
+- the 30 m DEM smooths out the low spots where water is deepest;
+- inside villages there are no radar-visible flood edges to set the water level from.
+
+Depths are therefore presented in bands, as indicative values.
+
+## 9. Building exposure
+
+**Footprints:** Microsoft Global ML Building Footprints. 361,851 buildings have their centre in the study area. In a coverage test of flooded villages, Microsoft had far better coverage than OpenStreetMap: for example, 659 against 6 buildings in Vlochos.
+
+**Sampling:** each building is sampled at its **centre point** on the depth and origin rasters (`src/pipeline/exposure.py`). Most footprints are smaller than one 20 m pixel, so one sample per building is appropriate. It is also exactly what QGIS's *Sample raster values* does on building centroids, so the scripted and manual workflows give identical counts.
+
+**Depth bands:** < 0.6 m, 0.6–1.5 m, 1.5–2.4 m and > 2.4 m (about 2, 5 and 8 ft). A depth exactly on a boundary goes to the deeper band.
+
+**Source:**
+- **observed:** the building's cell is radar-detected flood;
+- **inferred:** its cell was filled by FLEXTH expansion in a built-up area.
+
+| 7 Sep | < 0.6 m | 0.6–1.5 m | 1.5–2.4 m | > 2.4 m | Total |
+|---|---|---|---|---|---|
+| Observed | 1,224 | 948 | 267 | 77 | 2,516 |
+| Inferred | 13,428 | 5,494 | 749 | 86 | 19,757 |
+| **Total** | **14,652** | **6,442** | **1,016** | **163** | **22,273** |
+
+On 12 Sep: 3,751 buildings (1,021 observed, 2,730 inferred).
+
+**Read the split carefully.** Nearly nine in ten flooded buildings on 7 Sep are *inferred*. That reflects the physics of radar in towns, not a choice of emphasis. It also makes the building count depend strongly on the terrain step and the 40 m built-up buffer.
+
+## 10. Extent time series and maximum extent
+
+`scripts/run_extent_summary.py` reports the flooded area on each date (main method) and their union.
+
+| Date (UTC) | Track | Flooded area | Share of study area imaged |
+|---|---|---|---|
+| 6 Sep 04:39 | 80 desc | 15,383 ha | 84 % |
+| 7 Sep 16:24 | 102 asc | 65,324 ha | 90 % |
+| 12 Sep 16:32 | 175 asc | 29,406 ha | 79 % |
+| 18 Sep 04:39 | 80 desc | 25,506 ha | 84 % |
+| 19 Sep 16:24 | 102 asc | 25,167 ha | 90 % |
+
+**Maximum extent, two versions:**
+- **Union (upper bound): 97,399 ha.** Every pixel flooded on any date. Of this, 55,899 ha were flooded on only one date, and some of it comes from false alarms on the weaker dates (precision 0.27 on 18 Sep).
+- **Core: 75,065 ha** (`max_extent_core.tif`). Flooded on the peak date (7 Sep), or on at least two dates. This drops single-date detections outside the peak, which are the most likely false alarms. It is the figure quoted as the maximum extent.
+
+For comparison, other published estimates of the total flooded area are about 949 km² and 814 km² (see references).
+
+## 11. Limitations
+
+- **Urban areas and vegetation.**
+  - **Towns:** radar detections in towns are masked, and town flooding is inferred from terrain only.
+  - **Crops:** water under standing crops brightens the signal and is largely missed.
+- **Depth accuracy.**
+  - **DEM:** FABDEM's 30 m resolution and ±1–2 m vertical error are comparable to shallow flood depths.
+  - **Villages:** depths are underestimated there.
+  - **Minimum value:** FLEXTH assigns a nominal 10 cm where its water level falls below the ground inside a mapped flood, so no flooded pixel reports 0 m.
+- **Timing.** Sentinel-1 revisits are days apart. The closest image to the peak (7 Sep 16:24 UTC) may have missed the highest water in places.
+- **Reference data.**
+  - EMS optical maps have their own errors, such as wet ground mapped as flood.
+  - Clouds left 28–34 % of AOI05 unmapped on 12 and 18 Sep.
+  - Two of the five comparisons (6 and 7 Sep) are not independent.
+- **Resolution.** 20 m pixels blur narrow channels, streets and individual buildings. High-resolution, high-revisit commercial SAR addresses exactly these limits.
+- **Parameter choices.** The UN-SPIDER ratio (1.25) and FLEXTH settings are published defaults. These choices are ours:
+  - the settlement mask: 15 % of cells within 100 m;
+  - the built-up buffer: 40 m;
+  - the minimum patch: 0.5 ha.
+
+## Data sources
+
+| Data | Source | Licence |
+|---|---|---|
+| Sentinel-1 IW GRD | Copernicus Data Space Ecosystem, https://dataspace.copernicus.eu | Copernicus open licence |
+| EMSR692 Rapid Mapping products | https://rapidmapping.emergency.copernicus.eu/EMSR692/ | © European Union, Copernicus EMS |
+| GFM ensemble flood extent | EODC STAC, https://stac.eodc.eu/api/v1/collections/GFM | CC BY 4.0 |
+| JRC Global Surface Water occurrence v1.4 | https://global-surface-water.appspot.com/download | Copernicus / JRC |
+| SRTM 1″ (slope mask, SNAP terrain correction) | NASA / USGS via ESA SNAP auxiliary data | public domain |
+| FABDEM v1-2 | University of Bristol, https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/ | CC BY-NC-SA 4.0 |
+| Microsoft Global ML Building Footprints | https://github.com/microsoft/GlobalMLBuildingFootprints | ODbL |
+| FLEXTH (v1.3) | https://code.europa.eu/floods/floods-river/flexth | EUPL 1.2 |
+| Natural Earth admin 0 (110 m) | https://www.naturalearthdata.com | public domain |
+
+## References
+
+- Betterle, A. & Salamon, P. (2024). Water depth estimate and flood extent enhancement for satellite-based inundation maps. *Natural Hazards and Earth System Sciences*, 24, 2817–2836. https://doi.org/10.5194/nhess-24-2817-2024
+- Cohen, S. et al. (2019). The Floodwater Depth Estimation Tool (FwDET v2.0) for improved remote sensing analysis of coastal flooding. *Natural Hazards and Earth System Sciences*, 19, 2053–2065. https://doi.org/10.5194/nhess-19-2053-2019
+- Copernicus Emergency Management Service. Global Flood Monitoring Product User Manual (v20231005).
+- Hawker, L. et al. (2022). A 30 m global map of elevation with forests and buildings removed. *Environmental Research Letters*, 17, 024016.
+- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
+- Pekel, J.-F. et al. (2016). High-resolution mapping of global surface water and its long-term changes. *Nature*, 540, 418–422.
+- UN-SPIDER. Recommended Practice: Flood Mapping and Damage Assessment Using Sentinel-1 SAR Data in Google Earth Engine. https://un-spider.org/advisory-support/recommended-practices/recommended-practice-google-earth-engine-flood-mapping
+- *Post-Analysis of Daniel Extreme Flood Event in Thessaly, Central Greece: Practical Lessons and the Value of State-of-the-Art Water-Monitoring Networks.* *Water* 16(7), 980 (2024). https://www.mdpi.com/2073-4441/16/7/980
+- *Mapping of Flood Impacts Caused by the September 2023 Storm Daniel in Thessaly's Plain (Greece) with the Use of Remote Sensing Satellite Data.* *Remote Sensing* 17(10), 1750 (2025). https://doi.org/10.3390/rs17101750
+- *Opuscula: Annual of the Swedish Institutes at Athens and Rome* 17 (2024).

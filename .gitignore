@@ -1,0 +1,43 @@
+# Private planning / context documents (not part of the published project)
+PLANNING.md
+PROJECT_NOTES.md
+QGIS_GUIDE.md
+
+# Large or regenerable data
+data/raw/
+data/rtc/
+data/rtc_failed*/
+data/analysis*/
+data/vectors/
+data/external/*.tif
+data/external/ems/*/
+!data/external/ems/api/
+data/external/buildings/
+data/external/dem/
+data/external/gfm/
+data/external/flexth/
+data/external/naturalearth/
+data/*.log
+
+# Secrets
+config/.env
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# QGIS temporary files
+*.qgs~
+*.qgz~
+*_attachments.zip
+
+# OS
+.DS_Store
+Thumbs.db
