@@ -3,7 +3,7 @@
 Alternative flood-mapping methods, run side by side on the same pairs and
 scored against the same references.
 
-Blind methods (no reference data used):
+Reference-free methods (fixed or unsupervised thresholds; no reference data used):
   unspider_<pol>   UN-SPIDER Recommended Practice: smoothed after/before
                    ratio of dB images > 1.25 (change detection).
   unspider_vv_settle  As unspider_vv, with SAR detections in dense
@@ -12,10 +12,10 @@ Blind methods (no reference data used):
   otsu_post_<pol>  Otsu threshold on the post-event image alone: water is
                    darker than the threshold (single image, no pre-event).
   otsu_change      Otsu threshold on the VV+VH decrease metric (the
-                   project's main method; computed in change.py).
+                   project's original method; computed in change.py).
   gfm              Copernicus Global Flood Monitoring ensemble flood extent
                    (downloaded, not computed here).
-Reference only:
+Supervised calibration (upper bound, not usable without reference data):
   calibrated       Best-fit threshold on the decrease metric, chosen by
                    maximising IoU against the references (a ceiling).
 

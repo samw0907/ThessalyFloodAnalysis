@@ -83,7 +83,7 @@ This follows the UN-SPIDER Recommended Practice for flood mapping with Sentinel-
 
 **What the ratio means:** land backscatter is negative in dB. A ratio above 1.25 means the after value is at least 25 % more negative, i.e. clearly darker, which is what calm water does.
 
-**Where the 1.25 comes from:** UN-SPIDER states it was chosen "through trial and error" and may be adjusted. It is used unchanged, which makes this a fully **blind** method: no local reference data is used.
+**Where the 1.25 comes from:** UN-SPIDER states it was chosen "through trial and error" and may be adjusted. It is used unchanged, so the method is **reference-free**: no local reference or training data is used.
 
 **Bright pixels:** pixels whose smoothed before value is 0 dB or brighter are not classified. For them a ratio above 1.25 would mean the pixel got brighter.
 
@@ -120,12 +120,12 @@ There is no single standard method for SAR flood mapping; operational services u
 
 | Method | Type | Rule |
 |---|---|---|
-| UN-SPIDER VV / VH | blind, change | after ÷ before (dB) > 1.25, smoothed 50 m |
-| **UN-SPIDER VV, settlements masked** | blind, change | as above, plus the settlement mask (main method) |
-| Otsu on change | blind, change | Otsu (1979) threshold on the decrease metric √(min(ΔVV,0)² + min(ΔVH,0)²), computed over the whole study area |
-| Otsu on the after image (VV / VH) | blind, single image | water = darker than the Otsu threshold of the flood-date image |
+| UN-SPIDER VV / VH | fixed threshold, change detection | after ÷ before (dB) > 1.25, smoothed 50 m |
+| **UN-SPIDER VV, settlements masked** | fixed threshold, change detection | as above, plus the settlement mask (main method) |
+| Otsu on change | unsupervised threshold, change detection | Otsu (1979) threshold on the decrease metric √(min(ΔVV,0)² + min(ΔVH,0)²), computed over the whole study area |
+| Otsu on the after image (VV / VH) | unsupervised threshold, single image | water = darker than the Otsu threshold of the flood-date image |
 | Copernicus GFM | operational service | ensemble of three algorithms (TU Wien, LIST, DLR); a pixel is flooded if at least 2 of 3 agree. Downloaded from the EODC STAC catalogue (GFM v3.1.0 archive) and scored as delivered, with its own masks |
-| Calibrated | best case, *not* blind | threshold on the decrease metric chosen to maximise IoU against the EMS maps (sweep 0.5–15 dB). A ceiling for that metric, not a usable method |
+| Calibrated | supervised calibration (upper bound) | threshold on the decrease metric chosen to maximise IoU against the EMS maps (sweep 0.5–15 dB). A ceiling for that metric, not a usable method |
 
 **Pooled IoU against EMS:**
 

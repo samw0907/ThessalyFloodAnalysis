@@ -91,7 +91,7 @@ The complete methodology, including every parameter and the reasoning behind eac
 
 ![Method comparison](outputs/figures/fig05_method_comparison.png)
 
-*Figure 5. IoU against Copernicus EMS for each method and date. "Blind" methods use no reference data; the calibrated threshold is tuned against EMS and represents a best case.*
+*Figure 5. IoU against Copernicus EMS for each method and date. All methods except the last are reference-free: they use either a fixed published threshold or an unsupervised (automatic) threshold derived from the image itself. The last method uses a threshold calibrated against EMS, and is an upper bound on achievable accuracy.*
 
 SAR flood mapping has no single standard method; operational services use several established approaches. The following were therefore applied to the same images and scored identically:
 - UN-SPIDER change rule (VV and VH);

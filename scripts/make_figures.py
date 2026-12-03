@@ -365,7 +365,7 @@ METHODS = [("unspider_vv_settle", "UN-SPIDER VV, settlements masked (main)"),
            ("unspider_vv", "UN-SPIDER VV, as published"), ("unspider_vh", "UN-SPIDER VH"),
            ("otsu_change", "Otsu on change (VV+VH)"), ("otsu_post_vv", "Otsu on post-event image (VV)"),
            ("otsu_post_vh", "Otsu on post-event image (VH)"), ("gfm", "Copernicus GFM"),
-           ("calibrated", "Calibrated to EMS (not blind)")]
+           ("calibrated", "Calibrated to EMS (upper bound)")]
 
 
 def fig05():
