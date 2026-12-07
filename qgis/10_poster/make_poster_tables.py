@@ -88,7 +88,7 @@ def validation_table(w_mm=125, h_mm=120):
             a = r.read(1)
         c = np.array([(a == 1).sum(), (a == 2).sum(), (a == 3).sum()], dtype=float)
         tot += c
-        rows.append([name + ("†" if code == "aoi04" else "")] + [f"{v:.2f}" for v in scores(*c)])
+        rows.append([name + ("*" if code == "aoi04" else "")] + [f"{v:.2f}" for v in scores(*c)])
     rows.append(["All four areas"] + [f"{v:.2f}" for v in scores(*tot)])
     fig, ax = canvas(w_mm, h_mm)
     end = draw_table(ax, w_mm, ["EMS area", "IoU", "Precision", "Recall"], rows,
