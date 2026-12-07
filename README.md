@@ -3,15 +3,15 @@
 Storm Daniel brought record rainfall to central Greece on 4–7 September 2023, flooding large parts of the Thessaly plain. This project maps the event using freely available Sentinel-1 synthetic aperture radar (SAR) imagery and Copernicus data. It produces:
 
 - **flood extent** on five dates between 6 and 19 September, and the maximum flood extent;
-- **flood depth** at the flood peak, estimated from terrain;
+- **flood depth** on the date of the largest detected extent, estimated from terrain;
 - **building exposure**, as counts of flooded buildings by depth band;
 - **validation** against independent Copernicus Emergency Management Service (EMS) flood maps.
 
-Several established flood-mapping methods are also compared on the same data. The workflow is implemented in Python and is designed to be reproducible manually in QGIS.
+Several established flood-mapping methods are also compared on the same data. The workflow is implemented in Python and was reproduced manually in QGIS, including a Graphical Modeler model; the QGIS project, model and layers are in [`qgis/`](qgis/README.md).
 
 ![Estimated flood depth and flooded buildings, 7 September 2023](outputs/figures/fig01_depth_buildings_20230907.png)
 
-*Figure 1. Estimated water depth and flooded buildings at the flood peak (7 September 2023, 16:24 UTC). Filled markers are buildings where Sentinel-1 detected floodwater; hollow markers are buildings in built-up areas where flooding was inferred from terrain.*
+*Figure 1. Estimated water depth and flooded buildings on the date of the largest detected extent (7 September 2023, 16:24 UTC). Filled markers are buildings where Sentinel-1 detected floodwater; hollow markers are buildings in built-up areas where flooding was inferred from terrain.*
 
 ## Key results
 
@@ -36,12 +36,12 @@ All values are estimates. The main sources of uncertainty are described under [L
 ## Method summary
 
 1. **Imagery.** Each flood date is paired with a pre-event Sentinel-1 image from the same relative orbit, acquired 12–24 days earlier. Images from the same orbit share the same viewing geometry, so differences between them reflect changes on the ground. Both images are calibrated and terrain-corrected in ESA SNAP to γ⁰ backscatter at 20 m resolution, then resampled onto a common grid.
-2. **Flood extent.** Calm open water reflects the radar signal away from the sensor, so flooded land appears darker than before the event. Pixels are classified as flooded using the UN-SPIDER Recommended Practice change rule: post-event ÷ pre-event backscatter (dB) greater than 1.25. Four masks are then applied:
+2. **Flood extent.** Calm open water reflects the radar signal away from the sensor, so flooded land appears darker than before the event. Pixels are classified as flooded using the UN-SPIDER Recommended Practice change rule: after smoothing both images with a circular mean (40 m radius), the ratio of the post-event to the pre-event backscatter, both in dB, is greater than 1.25. Four masks are then applied:
    - permanent water;
    - slopes steeper than 5°;
    - patches smaller than 0.5 ha;
-   - dense settlements, where radar detections are unreliable.
-3. **Flood depth.** Along the flood edge the water surface meets the ground, so terrain elevation at the edge approximates the water level. The FLEXTH tool (European Commission Joint Research Centre) derives the water level from many edge points on the FABDEM terrain model and computes depth as water level minus ground elevation. Because radar cannot detect water between buildings, FLEXTH also extends the flood into built-up areas where the terrain lies below the adjacent water level. These areas are reported separately as *inferred*.
+   - dense settlements, where the change rule produces false detections.
+3. **Flood depth.** Along the flood edge the water surface meets the ground, so terrain elevation at the edge approximates the water level. The FLEXTH tool (European Commission Joint Research Centre) derives the water level from many edge points on the FABDEM terrain model and computes depth as water level minus ground elevation. Dense settlements are excluded from detection, so FLEXTH also extends the flood into built-up areas where the terrain lies below the adjacent water level. These areas are reported separately as *inferred*.
 4. **Building exposure.** Each Microsoft Global ML building footprint is sampled at its centre point and assigned to a depth band: < 0.6, 0.6–1.5, 1.5–2.4 or > 2.4 m (approximately 2, 5 and 8 ft).
 5. **Validation.** Flood maps are compared with Copernicus EMS delineations derived from optical imagery acquired on the same day. Only areas that EMS analysed are scored: cloud-free parts of its area of interest that Sentinel-1 also imaged.
 
@@ -55,9 +55,9 @@ The complete methodology, with every parameter, the reasoning behind each decisi
 
 *Figure 2. Flood extent on each Sentinel-1 date, and flooded area over time.*
 
-- **Recession:** detected flood extent peaked at approximately 650 km² on 7 September. It fell to approximately 300 km² on 12 September and 270 km² on 18–19 September.
-- **Coverage:** each date was acquired from a different relative orbit, so the imaged area varies slightly between dates.
-- **Maximum flood extent (757 km²):** land detected as flooded on the peak date or on at least two dates.
+- **Recession:** the largest extent detected was approximately 650 km², on 7 September. It fell to approximately 300 km² on 12 September and 270 km² on 18–19 September.
+- **Coverage:** the dates come from three relative orbits, which image between 79 % and 90 % of the study area and view it from different angles and at different times of day. Dates from the same orbit are directly comparable: 7 and 19 September (650 → 270 km²), and 6 and 18 September. The 12 September total is lower partly because less of the area was imaged.
+- **Maximum flood extent (757 km²):** land detected as flooded on 7 September or on at least two dates.
 - **Union of all dates (1,001 km²):** an upper bound, because it also accumulates false detections from the lower-quality dates.
 
 ### Validation against Copernicus EMS
@@ -78,7 +78,7 @@ The complete methodology, with every parameter, the reasoning behind each decisi
 
 **What the 12 September results show:**
 - **High precision:** most areas mapped as flooded are confirmed by the reference.
-- **Misses:** most missed flooding lies in fields that show no backscatter decrease at all. That is consistent with flooded standing crops, where water and stems together brighten the signal, or with saturated ground mapped as flood in the optical imagery.
+- **Misses:** most missed flooding lies in fields that show no backscatter decrease at all. That is consistent with flooded standing crops, where water and stems together can brighten the signal, or with saturated ground mapped as flood in the optical imagery.
 - **False detections:** in three of the four areas, 55–61 % of false detections fall on ground that EMS classifies as "flood trace", i.e. recently drained.
 
 ### Comparison of flood-mapping methods
@@ -98,7 +98,7 @@ Four findings:
 - **Single-image thresholding is unreliable.** Otsu thresholding of the post-event image performs well only at the flood peak, when water occupies a large share of the image. On later dates the histogram has a single dominant mode (dry land), which the threshold then splits, misclassifying large areas of dry land as water.
 - **Change detection is robust.** Including a pre-event image removes most of these errors.
 - **The published threshold is close to optimal.** On 12 September the best-scoring ratio is the published value of 1.25 itself. On the other independent dates, tuning the ratio against EMS (to 1.40–1.45) raises IoU by at most 0.05.
-- **No method performs best on every date.** All methods score poorly on 18 September, when the backscatter decrease over the reference flood was weak.
+- **No method performs best on every date.** All methods score poorly on 18 September, when the backscatter decrease over the reference flood was weak. The UN-SPIDER rule is used as the main method because it is published, reference-free and reproducible step by step in QGIS. It scores highest on 12 September, while Otsu thresholding of the change image scores higher on 19 September.
 
 ### Building exposure
 
@@ -106,7 +106,7 @@ Four findings:
 
 *Figure 5. Flooded buildings by depth band on 7 and 12 September, split into buildings where flooding was detected by radar and buildings in inferred built-up flooding.*
 
-**Inferred flooding:** most flooded buildings lie in built-up areas where radar cannot detect water.
+**Inferred flooding:** most flooded buildings lie in built-up areas, where the change rule does not detect flooding directly.
 - Radar detections are excluded in dense settlements, because the bright returns there produce false detections with the UN-SPIDER ratio.
 - Flooding in these areas is inferred from terrain by FLEXTH instead.
 
@@ -116,18 +116,19 @@ Both points are illustrated in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
 ## Limitations
 
-- **Urban areas and vegetation.** SAR cannot reliably detect water between buildings or beneath standing crops.
-  - **Settlements:** flooding is inferred from terrain only. These inferred areas account for most flooded buildings: 20,481 of 22,897 on 7 September.
-  - **Crops:** flooded crops are largely missed.
-- **Depth accuracy.** Depths derive from a 30 m terrain model with roughly 1–2 m vertical error, comparable to many flood depths.
+- **Urban areas and vegetation.** Flooding between buildings and beneath standing crops does not reliably darken the signal, so the change rule does not detect it well.
+  - **Settlements:** flooding is inferred from terrain only. These inferred areas account for most flooded buildings: 20,481 of 22,897 on 7 September. Interferometric coherence (from SLC data), an established route to urban flood detection, is not used.
+  - **Crops:** flooded crops are often missed.
+- **Baseline.** Each flood image is compared with a single same-orbit image from 12–24 days earlier. Other changes in that interval, such as harvesting, can also lower backscatter; a multi-date seasonal baseline would reduce such false detections.
+- **Depth accuracy.** Depths derive from a 30 m terrain model (FABDEM; mean absolute vertical error about 1.1 m in built-up areas, Hawker et al. 2022), comparable to many flood depths.
   - **Villages:** depths are underestimated. Metamorfosi was reported to be under 4–5 m of water; the estimates within 1 km of the village are a median of 0.4 m and a maximum of 2.6 m. The EMS depth product shows the same pattern.
   - **How to use the depths:** treat them as indicative depth bands rather than precise values.
-- **Acquisition timing.** Sentinel-1 revisits the area every few days, whereas flood levels change within hours. The image closest to the peak (7 September, 16:24 UTC) may post-date the maximum water level in places.
+- **Acquisition timing.** Sentinel-1 revisits the area every few days, whereas flood levels change within hours. The image with the largest detected extent (7 September, 16:24 UTC) may post-date the maximum water level in places.
 - **Reference data.**
   - Optical reference maps contain their own errors.
   - Cloud cover left 28–34 % of the Karditsa area unanalysed on 12 and 18 September.
   - Sentinel-1 imaged only 27 % of the Stefanovikio area on 12 September.
-- **Spatial resolution.** At 20 m, narrow channels, streets and individual buildings are not resolved. High-resolution, high-revisit commercial SAR addresses these limits.
+- **Spatial resolution.** With 20 m pixels and a 40 m-radius smoothing window, narrow channels, streets and individual buildings are not resolved. Higher-resolution, more frequent SAR addresses the resolution and timing limits.
 
 ## Outputs
 
@@ -157,6 +158,7 @@ outputs/figures/              figures
 outputs/products/             deliverables
 data/validation/              per-date validation summaries and the method comparison table
 docs/METHODOLOGY.md           full methodology
+qgis/                         QGIS reproduction: project, Graphical Modeler model, layers
 ```
 
 ## Running the workflow

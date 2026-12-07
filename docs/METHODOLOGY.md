@@ -36,7 +36,7 @@ Each flood date is analysed as a **pair**: the flood-date Sentinel-1 image and a
 | Pair | Flood image (UTC) | Before image | Track | Direction |
 |---|---|---|---|---|
 | 6 Sep | 2023-09-06 04:39 | 2023-08-25 | 80 | descending |
-| **7 Sep** (peak) | 2023-09-07 16:24 | 2023-08-26 | 102 | ascending |
+| **7 Sep** (largest extent) | 2023-09-07 16:24 | 2023-08-26 | 102 | ascending |
 | **12 Sep** | 2023-09-12 16:32 | 2023-08-31 | 175 | ascending |
 | 18 Sep | 2023-09-18 04:39 | 2023-08-25 | 80 | descending |
 | 19 Sep | 2023-09-19 16:24 | 2023-08-26 | 102 | ascending |
@@ -87,6 +87,8 @@ This follows the UN-SPIDER Recommended Practice for flood mapping with Sentinel-
 **Where the 1.25 comes from:** UN-SPIDER states it was chosen "through trial and error" and may be adjusted. It is used unchanged, so the method is **reference-free**: no local reference or training data is used.
 
 **Bright pixels:** pixels whose smoothed before value is 0 dB or brighter are not classified. For them a ratio above 1.25 would mean the pixel got brighter.
+
+**Brightness dependence:** because the rule divides dB values rather than taking their difference (the more common log-ratio change operator), the darkening it requires depends on the before value: about 2 dB for a pixel at −8 dB, about 5 dB at −20 dB. Already-bright pixels therefore need only a small drop to pass, which is the source of the false detections in settlements (Section 5.3). The published rule is kept unchanged for transparency and reproducibility; a minimum-drop condition would be the natural refinement.
 
 **VV, not VH:** VV is used because it scored better than VH with this rule on most dates (Section 6).
 
@@ -157,6 +159,7 @@ What the comparison shows:
 - **Single-image thresholding fails except at the peak.** Otsu's method needs two histogram peaks: water and land. Once the flood recedes, water is a small share of the image, so the threshold splits dry land instead. Precision is 3–36 % on 12, 18 and 19 Sep. Adding a before image (change detection) removes this failure.
 - **The published threshold is close to optimal.** On 12 and 6 Sep the IoU-optimal ratio is the published 1.25 itself. On the other dates the optimum is 1.35–1.45, and tuning raises IoU by only 0.016–0.048. A locally tuned threshold therefore adds little to the reference-free rule.
 - **GFM is very conservative.** Its precision is 0.71–0.98, but it detects only 11–23 % of the reference flood on 6 and 18 Sep.
+- **Why the UN-SPIDER rule is the main method.** It is published, reference-free and can be reproduced step by step in QGIS. It scores highest on 12 Sep (the largest independent comparison), but Otsu on change scores higher on 19 Sep and about the same on 18 Sep.
 - **No method wins on every date,** and every method scores poorly on 18 Sep. Inside the reference flood, VV decreased by only 2.4 dB on average that day, against about 7 dB on 19 Sep. The water had largely drained, or the surface was rough or vegetated.
 
 ## 7. Validation
@@ -214,7 +217,7 @@ Pixels EMS did not map are therefore never counted as errors.
 | **No drop at all** (< 1 dB, often brighter) | **66 %** | **36–66 %** |
 
 The last group cannot be recovered by any threshold. The most likely causes are:
-- flooded standing crops, where water and stems form corner reflectors and brighten the signal;
+- flooded standing crops, where water and stems can form corner reflectors and brighten the signal;
 - saturated ground that optical analysts mapped as flood.
 
 Detection in built-up areas is lower than elsewhere: 20–29 % of the reference flood found, against 55–84 % elsewhere. The permanent-water and slope masks account for at most 8 % of the misses in any area (AOI04, where the edge of the plain meets steep ground).
@@ -262,7 +265,7 @@ EMS depth is itself a DEM-based model drawn on its own flood outline, not measur
 
 ### 8.3 Water in built-up areas (flood expansion)
 
-Radar cannot see floodwater between buildings, and dense settlements are masked from detection (Section 5.3). FLEXTH can spread water from a mapped flood into a "no-data" (exclusion) mask, wherever:
+Flooding between buildings does not reliably darken the signal, and dense settlements are masked from detection (Section 5.3). FLEXTH can spread water from a mapped flood into a "no-data" (exclusion) mask, wherever:
 - the ground there is lower than the nearby water level, and
 - it is within a distance limit that grows with the size of the flood (10 km maximum).
 
@@ -309,7 +312,7 @@ Depths are therefore presented in bands, as indicative values.
 
 On 12 Sep: 3,861 buildings (1,000 observed, 2,861 inferred).
 
-**Read the split carefully.** Nearly nine in ten flooded buildings on 7 Sep are *inferred*. That reflects the physics of radar in towns, not a choice of emphasis. It also makes the building count depend strongly on the terrain step and the 40 m built-up window.
+**Read the split carefully.** Nearly nine in ten flooded buildings on 7 Sep are *inferred*. That reflects the limits of the change rule in towns (Section 5.3), not a choice of emphasis. Because terrain-based depths are also underestimated in villages (Section 8.4), the shallowest band is likely over-represented. It also makes the building count depend strongly on the terrain step and the 40 m built-up window.
 
 ## 10. Extent time series and maximum extent
 
@@ -323,8 +326,10 @@ On 12 Sep: 3,861 buildings (1,000 observed, 2,861 inferred).
 | 18 Sep 04:39 | 80 desc | 27,237 ha | 84 % |
 | 19 Sep 16:24 | 102 asc | 26,750 ha | 90 % |
 
+**Comparing dates:** the three tracks differ in the share of the study area imaged, in viewing geometry (incidence angle varies across each swath) and in time of day (04:39 descending, 16:24 ascending; wind roughening of water can differ). Areas from the same track are directly comparable: 7 → 19 Sep (65,365 → 26,750 ha) and 6 → 18 Sep. The 12 Sep total is lower partly because only 79 % of the area was imaged.
+
 **Maximum extent, two versions:**
-- **Maximum extent: 75,738 ha** (`max_extent.tif`). Flooded on the peak date (7 Sep), or on at least two dates. This drops single-date detections outside the peak, which are the most likely false alarms. It is the figure quoted as the maximum extent.
+- **Maximum extent: 75,738 ha** (`max_extent.tif`). Flooded on 7 Sep (the largest extent), or on at least two dates. This drops single-date detections on other dates, which are the most likely false alarms. It is the figure quoted as the maximum extent. Two weaker dates can still confirm each other: 18 and 19 Sep both include drying ground ("flood trace"), so part of the extra area may be wet ground rather than open water.
 - **Union (upper bound): 100,125 ha** (`max_extent_union.tif`). Every pixel flooded on any date. Of this, 57,236 ha were flooded on only one date, and some of it comes from false alarms on the weaker dates (precision 0.245 on 18 Sep).
 
 For comparison, other published estimates of the total flooded area are about 949 km² and 814 km² (see references).
@@ -332,18 +337,19 @@ For comparison, other published estimates of the total flooded area are about 94
 ## 11. Limitations
 
 - **Urban areas and vegetation.**
-  - **Towns:** radar detections in towns are masked, and town flooding is inferred from terrain only.
-  - **Crops:** water under standing crops brightens the signal and is largely missed.
+  - **Towns:** radar detections in towns are masked, and town flooding is inferred from terrain only. Interferometric coherence (from SLC data), an established route to urban flood detection, is not used.
+  - **Crops:** water under standing crops can brighten the signal and is often missed.
+- **Baseline.** Each pair uses a single same-track before image, 12–24 days earlier. Other changes in that interval, such as harvesting or ploughing, can also lower backscatter. A multi-date seasonal baseline would reduce such false alarms.
 - **Depth accuracy.**
-  - **DEM:** FABDEM's 30 m resolution and ±1–2 m vertical error are comparable to shallow flood depths.
+  - **DEM:** FABDEM's 30 m resolution and vertical error (mean absolute error about 1.1 m in built-up areas; Hawker et al. 2022) are comparable to shallow flood depths.
   - **Villages:** depths are underestimated there.
   - **Minimum value:** FLEXTH assigns a nominal 10 cm where its water level falls below the ground inside a mapped flood, so no flooded pixel reports 0 m.
-- **Timing.** Sentinel-1 revisits are days apart. The closest image to the peak (7 Sep 16:24 UTC) may have missed the highest water in places.
+- **Timing.** Sentinel-1 revisits are days apart. The image with the largest detected extent (7 Sep 16:24 UTC) may have missed the highest water in places.
 - **Reference data.**
   - EMS optical maps have their own errors, such as wet ground mapped as flood.
   - Clouds left 28–34 % of AOI05 unmapped on 12 and 18 Sep.
   - Two of the five comparisons (6 and 7 Sep) are not independent.
-- **Resolution.** 20 m pixels blur narrow channels, streets and individual buildings. High-resolution, high-revisit commercial SAR addresses exactly these limits.
+- **Resolution.** 20 m pixels and the 40 m-radius smoothing window blur narrow channels, streets and individual buildings. Higher-resolution, more frequent SAR addresses the resolution and timing limits.
 - **Parameter choices.** The UN-SPIDER ratio (1.25) and FLEXTH settings are published defaults. These choices are ours:
   - the settlement mask: 15 % of cells within a 100 m radius;
   - the built-up window: 40 m radius;
