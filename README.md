@@ -1,5 +1,7 @@
 # Storm Daniel floods, Thessaly (Greece), September 2023: flood extent, depth and building exposure from Sentinel-1
 
+**One-page summary: [poster (PDF)](docs/poster.pdf)**
+
 Storm Daniel brought record rainfall to central Greece on 4–7 September 2023, flooding large parts of the Thessaly plain. This project maps the event using freely available Sentinel-1 synthetic aperture radar (SAR) imagery and Copernicus data. It produces:
 
 - **flood extent** on five dates between 6 and 19 September, and the maximum flood extent;
